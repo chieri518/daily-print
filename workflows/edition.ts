@@ -4,7 +4,7 @@ import { recall, RECALL_DAYS, type Earlier } from "../lib/edition/recall.ts";
 import { fitStories } from "../lib/edition/revise.ts";
 import { birthdays } from "../lib/extras/google.ts";
 import { drawPictures } from "../lib/extras/illustrate.ts";
-import { step } from "../lib/edition/log.ts";
+import { log, step } from "../lib/log.ts";
 import type { Layout } from "../lib/paper/newspaper.tsx";
 import type { Puzzles } from "../lib/extras/puzzles.ts";
 import { renderPdf } from "../lib/paper/render.ts";
@@ -19,29 +19,29 @@ import { describeForecast, getForecast, type Forecast } from "../lib/extras/weat
 // `date` is printed on the masthead; `day` (YYYY-MM-DD) is the same date, for looking up birthdays.
 export async function makeEdition(id: string, userId: string, settings: Settings, date: string, day: string) {
   "use workflow";
+  // A workflow body may only call steps: what it imports is bundled into a sandbox without Node, the logger included.
   let stage = "Getting started";
   const next = (name: string) => stageStep(id, (stage = name));
   try {
     await next("Researching the news");
     const reader = await readerStep(id, userId);
     const [forecast, notes] = await Promise.all([
-      forecastStep(settings.location, settings.temperature),
-      researchStep(settings, date, reader),
+      forecastStep(id, settings.location, settings.temperature),
+      researchStep(id, settings, date, reader),
     ]);
     await next("Writing the stories");
-    const forecastText = forecast ? describeForecast(forecast) : "";
-    const { edition, usd } = await writeStep(settings, date, notes.notes, forecastText, reader);
+    const { edition, usd } = await writeStep(id, settings, date, notes.notes, forecast, reader);
     await next("Drawing the pictures");
-    const images = await picturesStep(settings, edition);
+    const images = await picturesStep(id, settings, edition);
     const yesterday = await yesterdayStep(id, userId);
-    const names = await birthdaysStep(userId, day);
+    const names = await birthdaysStep(id, userId, day);
     const parts = { edition, forecast, images, yesterday, names };
     await next("Fitting the stories and printing");
     const fitted = await fitStep(id, settings, date, parts, notes.notes);
     await layoutStep(id, userId, settings, date, fitted.paper, parts, notes.usd + usd + fitted.usd);
   } catch (error) {
     // Errors from Supabase are plain objects, so String() alone would log "[object Object]".
-    await failStep(id, stage, (error as { message?: string })?.message ?? String(error));
+    await failStep(id, stage, (error as { message?: string })?.message ?? String(error), (error as Error)?.stack);
   }
 }
 
@@ -57,6 +57,7 @@ export async function scheduledEdition(id: string, userId: string, printAt: stri
 // Starts writing a scheduled edition, unless the reader stopped it. Returns its settings, and the date of its print time.
 async function wakeStep(id: string, userId: string, printAt: string) {
   "use step";
+  const logger = log.child({ editionId: id, userId });
   const db = admin();
   const { data: started } = await db
     .from("editions")
@@ -64,7 +65,11 @@ async function wakeStep(id: string, userId: string, printAt: string) {
     .eq("id", id)
     .eq("status", "scheduled")
     .select("id");
-  if (!started?.length) return null; // stopped while it slept
+  if (!started?.length) {
+    logger.info("Scheduled paper was cancelled before it woke; not writing it");
+    return null;
+  }
+  logger.info("Scheduled paper woke up; writing it now");
   const settings = await settingsFor(db, userId);
   return { settings, ...today(settings.timeZone, new Date(printAt)) };
 }
@@ -73,6 +78,7 @@ async function wakeStep(id: string, userId: string, printAt: string) {
 // One query does both. A step already running when they press Stop still finishes.
 async function stageStep(id: string, stage: string) {
   "use step";
+  const logger = log.child({ editionId: id });
   const { data, error } = await admin()
     .from("editions")
     .update({ stage })
@@ -80,66 +86,82 @@ async function stageStep(id: string, stage: string) {
     .eq("status", "writing")
     .select("id");
   if (error) throw error;
-  if (!data.length) throw new FatalError("Stopped by the reader");
+  if (!data.length) {
+    logger.info("Reader pressed Stop; quitting the workflow");
+    throw new FatalError("Stopped by the reader");
+  }
+  logger.info({ stage }, `Stage shown to the reader: ${stage}`);
 }
 
-async function forecastStep(location: string, temperature: Settings["temperature"]) {
+async function forecastStep(id: string, location: string, temperature: Settings["temperature"]) {
   "use step";
-  return step("Getting the forecast", () => getForecast(location, temperature));
+  return step("Get the weather forecast", () => getForecast(location, temperature), { editionId: id });
 }
 
 // What the editor knows about the reader: the stories they follow (for Your Desk), the hard terms they know, and what
 // they've read in their editions of the last two weeks.
 async function readerStep(id: string, userId: string): Promise<Reader> {
   "use step";
-  const db = admin();
-  const since = new Date(Date.now() - RECALL_DAYS * 86_400_000).toISOString().slice(0, 10);
-  const [followed, known, editions] = await Promise.all([
-    db.from("followed_stories").select("story_id, headline, deck, created_at").eq("user_id", userId).order("created_at"),
-    knownWordsFor(db, userId),
-    db
-      .from("editions")
-      .select("id, day, content, layout")
-      .eq("user_id", userId)
-      .eq("status", "ready")
-      .neq("id", id)
-      .gte("day", since)
-      .order("created_at", { ascending: false }),
-  ]);
-  if (followed.error) throw followed.error;
-  if (editions.error) throw editions.error;
-  return {
-    followed: followed.data.map((f) => ({
-      id: f.story_id,
-      headline: f.headline,
-      deck: f.deck,
-      since: f.created_at.slice(0, 10),
-    })),
-    known,
-    read: recall(editions.data as Earlier[]),
-  };
+  return step(
+    "Load the reader's history",
+    async () => {
+      const db = admin();
+      const since = new Date(Date.now() - RECALL_DAYS * 86_400_000).toISOString().slice(0, 10);
+      const [followed, known, editions] = await Promise.all([
+        db.from("followed_stories").select("story_id, headline, deck, created_at").eq("user_id", userId).order("created_at"),
+        knownWordsFor(db, userId),
+        db
+          .from("editions")
+          .select("id, day, content, layout")
+          .eq("user_id", userId)
+          .eq("status", "ready")
+          .neq("id", id)
+          .gte("day", since)
+          .order("created_at", { ascending: false }),
+      ]);
+      if (followed.error) throw followed.error;
+      if (editions.error) throw editions.error;
+      const reader = {
+        followed: followed.data.map((f) => ({
+          id: f.story_id,
+          headline: f.headline,
+          deck: f.deck,
+          since: f.created_at.slice(0, 10),
+        })),
+        known,
+        read: recall(editions.data as Earlier[]),
+      };
+      const counts = { followedStories: reader.followed.length, knownTerms: reader.known.length, recentStories: reader.read.length };
+      log.debug(
+        counts,
+        `Reader's history: ${counts.followedStories} followed stories, ${counts.knownTerms} known terms, ${counts.recentStories} stories from the last ${RECALL_DAYS} days`,
+      );
+      return reader;
+    },
+    { editionId: id, userId },
+  );
 }
 
-async function researchStep(settings: Settings, date: string, reader: Reader) {
+async function researchStep(id: string, settings: Settings, date: string, reader: Reader) {
   "use step";
-  return step("Researching the news", () => research(settings, date, reader));
+  return step("Research the news (Claude, one call per section)", () => research(settings, date, reader), { editionId: id });
 }
 
-async function writeStep(settings: Settings, date: string, notes: string, forecast: string, reader: Reader) {
+async function writeStep(id: string, settings: Settings, date: string, notes: string, forecast: Forecast | null, reader: Reader) {
   "use step";
-  return step("Writing the edition", () => write(settings, date, notes, forecast, reader));
+  return step("Write the stories and extras (Claude)", () => write(settings, date, notes, forecast ? describeForecast(forecast) : "", reader), { editionId: id });
 }
 
-async function picturesStep(settings: Settings, edition: Edition) {
+async function picturesStep(id: string, settings: Settings, edition: Edition) {
   "use step";
-  return step("Drawing the pictures", () => drawPictures(settings, edition));
+  return step("Draw the pictures", () => drawPictures(settings, edition), { editionId: id });
 }
 
 // Assembles the paper, lays it out, and rewrites the stories of sections that don't fit (see lib/edition/revise.ts).
 async function fitStep(id: string, settings: Settings, date: string, parts: Parts, notes: string) {
   "use step";
   const paper = assemble(parts.edition, parts.forecast, id, parts.names);
-  return step("Fitting the stories to the pages", () => fitStories(paper, layoutOf(settings, date, parts), notes));
+  return step("Fit the stories to the pages", () => fitStories(paper, layoutOf(settings, date, parts), notes), { editionId: id });
 }
 
 // Claude and image calls cost money, so retry them only once.
@@ -164,14 +186,14 @@ async function yesterdayStep(id: string, userId: string) {
 }
 
 // Today's birthdays, if the reader connected their Google Calendar. A problem with Google never stops the paper.
-async function birthdaysStep(userId: string, day: string) {
+async function birthdaysStep(id: string, userId: string, day: string) {
   "use step";
   const { data } = await admin().from("google_connections").select("refresh_token").eq("user_id", userId).maybeSingle();
   if (!data) return [];
   try {
     return await birthdays(data.refresh_token, day);
   } catch (error) {
-    console.warn(`Couldn't read birthdays: ${error}`);
+    log.child({ editionId: id, userId }).warn({ err: error }, "Couldn't read birthdays");
     return [];
   }
 }
@@ -196,9 +218,10 @@ async function layoutStep(
   costUsd: number,
 ) {
   "use step";
+  const logger = log.child({ editionId: id, userId });
   const layout = layoutOf(settings, date, parts);
-  const { pdf, fit, overflowing } = await step("Laying out the paper", () => renderPdf(paper, layout));
-  if (overflowing.length) console.warn(`Edition ${id}: text is cut off on page ${overflowing.join(", ")}.`);
+  const { pdf, fit, overflowing } = await step("Render the PDF", () => renderPdf(paper, layout), { editionId: id, userId });
+  if (overflowing.length) logger.warn({ pages: overflowing }, "Text is cut off");
   // The PDF for printing. The Paper page draws the edition again from its text and layout, with the pictures from storage.
   await upload(`${userId}/${id}.pdf`, pdf, "application/pdf");
   const pictures = {
@@ -206,6 +229,7 @@ async function layoutStep(
     comic: await uploadPicture(`${userId}/${id}-comic`, parts.images.comic),
   };
   await save(id, { status: "ready", content: paper, layout: { ...layout, pictures, fit }, cost_usd: costUsd });
+  logger.info({ costUsd, pages: overflowing }, "Edition ready");
 }
 
 // The layout to measure and print, before its fit is measured.
@@ -230,11 +254,11 @@ async function upload(path: string, body: Uint8Array, contentType: string) {
   if (error) throw error;
 }
 
-// The reader sees a plain sentence saying which stage went wrong; the technical error goes to the logs.
-async function failStep(id: string, stage: string, error: string) {
+// The technical error goes to the logs. The Editions page tells the reader which stage went wrong, from `stage`.
+async function failStep(id: string, stage: string, message: string, stack?: string) {
   "use step";
-  console.error(`Edition ${id} failed while ${stage.toLowerCase()}: ${error}`);
-  await save(id, { status: "failed", error: `Something went wrong while ${stage.toLowerCase()}. Please try again.` });
+  log.error({ editionId: id, stage, err: { message, stack } }, "Edition failed");
+  await save(id, { status: "failed" });
 }
 
 // Only finishes editions that are still being written, so one the reader stopped stays stopped.

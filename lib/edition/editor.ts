@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ask } from "./claude.ts";
+import { log } from "../log.ts";
 import type { Thread } from "./recall.ts";
 import { makePuzzles, type Puzzles } from "../extras/puzzles.ts";
 import {
@@ -287,11 +288,12 @@ ${preferences(settings)}`,
       return call().catch(call); // retried once, like every Claude call
     }),
   );
-  const failed = results.flatMap((r, k) => (r.status === "rejected" ? [`${sections[k].title}: ${r.reason}`] : []));
-  if (failed.length && failed.length === results.length) {
-    throw new Error(`Research failed for every section. ${failed[0]}`);
-  }
-  if (failed.length) console.warn(`Research skipped:\n${failed.join("\n")}`);
+  const failed = results.flatMap((r, k) => {
+    if (r.status === "fulfilled") return [];
+    log.warn({ section: sections[k].title, err: r.reason }, `Research failed, section left empty: ${sections[k].title}`);
+    return [`${sections[k].title}: ${r.reason}`];
+  });
+  if (failed.length === results.length) throw new Error(`Research failed for every section. ${failed[0]}`);
   const notes = results
     .map((r, k) => `## ${sections[k].title}\n${r.status === "fulfilled" ? r.value.text : SKIPPED}`)
     .join("\n\n");
@@ -369,7 +371,7 @@ function withRoom(pages: Edition["pages"], settings: Settings) {
         const slot = slots[k];
         if (!slot || slot.s.kind || isDesk(slot.s)) return section;
         const most = mostStories(space[slot.j]!);
-        if (section.stories.length > most) console.warn(`${slot.s.title}: kept ${most} of its ${section.stories.length} stories, the most it has room for.`);
+        if (section.stories.length > most) log.warn(`${slot.s.title}: kept ${most} of its ${section.stories.length} stories, the most it has room for.`);
         return { ...section, stories: section.stories.slice(0, most) };
       }),
     };

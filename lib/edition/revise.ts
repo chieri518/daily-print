@@ -5,6 +5,7 @@ import { z } from "zod";
 import { ask } from "./claude.ts";
 import { mapStories, type Paper } from "./editor.ts";
 import { characters, charactersIn, illustratedSpot, measure, pictureCharacters } from "./space.ts";
+import { log } from "../log.ts";
 import { measureLayout } from "../paper/render.ts";
 import type { Fit, Layout } from "../paper/newspaper.tsx";
 import { isDesk, READING_LEVELS, TONES, type Settings } from "../settings.ts";
@@ -25,9 +26,9 @@ export async function fitStories(paper: Paper, layout: Layout, notes: string) {
   const { fit } = await measureLayout(paper, layout);
   const off = misfits(paper, layout.settings, fit);
   if (!off.length) return { paper, usd: 0 };
-  console.log(`  Rewriting to fit: ${off.map((m) => `${m.title} (${m.now} → ${m.target})`).join(", ")}`);
+  log.info({ sections: off }, `Rewriting to fit: ${off.map((m) => `${m.title} (${m.now} → ${m.target})`).join(", ")}`);
   return revise(paper, layout.settings, notes, off).catch((error) => {
-    console.warn(`  Rewriting to fit failed, so the stories print as written: ${error}`);
+    log.warn({ err: error }, "Rewriting to fit failed, so the stories print as written");
     return { paper, usd: 0 };
   });
 }

@@ -24,6 +24,7 @@
 
 ## Later
 
+- [ ] Send logs to a log service through OpenTelemetry, so they're kept on Vercel
 - [ ] Editions page: a front-page thumbnail for each edition
 - [ ] Email the reader when a paper fails or is skipped (needs an email provider)
 - [ ] Tell readers in Customize when automatic papers aren't available to them (not in `ALLOWED_EMAILS`)

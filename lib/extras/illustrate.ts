@@ -4,6 +4,7 @@
 // takes the shape that suits its spot: a 3:1 strip, four panels stacked 1:2, or 2 × 2 (see comicShape).
 // They return null without a key or if drawing fails, so the paper still prints.
 
+import { log } from "../log.ts";
 import type { Edition } from "../edition/editor.ts";
 import { comicShape, type Settings } from "../settings.ts";
 import { illustratedSpot, measure } from "../edition/space.ts";
@@ -72,7 +73,7 @@ async function draw(prompt: string, shape: Shape): Promise<string | null> {
     if (provider === "openai") return await openai(prompt, shape);
     if (provider === "google") return await google(prompt, shape);
   } catch (error) {
-    console.warn(`A picture couldn't be drawn: ${error}`);
+    log.warn({ provider, err: error }, "A picture couldn't be drawn");
   }
   return null;
 }

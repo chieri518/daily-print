@@ -138,7 +138,11 @@ export const TONES = {
 };
 export const READING_LEVELS = { simple: "Simple", general: "General", expert: "Expert" };
 // The model that writes the stories (see lib/edition/claude.ts). Research and the extras always use Sonnet.
-export const WRITING_MODELS = { opus: "Opus: the best writing", sonnet: "Sonnet: costs less" };
+export const WRITING_MODELS = {
+  opus: "Opus: the best writing",
+  sonnet: "Sonnet: costs less",
+  haiku: "Haiku: the cheapest, untested",
+};
 
 const choice = <T extends object>(options: T) => z.enum(Object.keys(options) as [keyof T & string]);
 const text = (max: number) => z.string().trim().max(max);

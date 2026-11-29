@@ -73,6 +73,7 @@ Have a Claude subscription? `USE_CLAUDE_CODE=1 npm run paper` runs Claude throug
 Good to know while running it locally:
 
 - `npx workflow web` shows each edition being made.
+- Logs go to `logs/daily-print.log`. `LOG_LEVEL` (`debug`, `info`, `warn` or `error`) sets how much detail. `grep <editionId>` follows one edition.
 - Editions keep going in the background: stopping the dev server only pauses them. **Stop** on the Editions page ends one.
 - Don't run `next build` while the dev server is running: it wipes the progress of editions being written.
 

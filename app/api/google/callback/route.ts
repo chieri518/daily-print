@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { log } from "@/lib/log";
 import { connect } from "@/lib/extras/google";
 import { admin } from "@/lib/supabase/admin";
 import { getReader } from "@/lib/supabase/server";
@@ -11,8 +12,10 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
   const cookieStore = await cookies();
-  if (!code || url.searchParams.get("state") !== cookieStore.get("google_state")?.value)
+  if (!code || url.searchParams.get("state") !== cookieStore.get("google_state")?.value) {
+    log.warn({ userId: reader.id }, "Google connect failed: state mismatch");
     redirect("/customize?google=failed");
+  }
   cookieStore.delete("google_state");
 
   const refreshToken = await connect(code, `${url.origin}/api/google/callback`);
@@ -20,5 +23,6 @@ export async function GET(request: Request) {
     .from("google_connections")
     .upsert({ user_id: reader.id, refresh_token: refreshToken });
   if (error) throw error;
+  log.info({ userId: reader.id }, "Google connected");
   redirect("/customize?google=connected");
 }

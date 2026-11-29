@@ -1,5 +1,7 @@
 // The five-day forecast, today's almanac (sun, moon) and air quality, from Open-Meteo (free, no key): https://open-meteo.com
 
+import { log } from "../log.ts";
+
 export type Forecast = {
   place: string;
   unit: "°F" | "°C";
@@ -32,7 +34,7 @@ export async function getForecast(location: string, temperature: "fahrenheit" | 
   try {
     return await attempt().catch(attempt);
   } catch (error) {
-    console.warn(`The forecast isn't available: ${error}`);
+    log.warn({ location, err: error }, "The forecast isn't available");
     return null;
   }
 }
