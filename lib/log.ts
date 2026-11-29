@@ -27,13 +27,14 @@ export const log = pino(
 export async function step<T>(label: string, work: () => Promise<T>, fields: Record<string, unknown> = {}): Promise<T> {
   return context.run({ ...context.getStore(), ...fields }, async () => {
     const start = Date.now();
-    log.debug({ step: label }, `${label} started`);
+    log.debug({ step: label }, `${label}: started`);
     try {
       const result = await work();
-      log.info({ step: label, ms: Date.now() - start }, `${label} done`);
+      const ms = Date.now() - start;
+      log.info({ step: label, ms }, `${label}: finished in ${(ms / 1000).toFixed(1)}s`);
       return result;
     } catch (err) {
-      log.error({ step: label, ms: Date.now() - start, err }, `${label} failed`);
+      log.error({ step: label, ms: Date.now() - start, err }, `${label}: failed`);
       throw err;
     }
   });

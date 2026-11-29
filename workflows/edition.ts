@@ -62,10 +62,10 @@ async function wakeStep(id: string, userId: string, printAt: string) {
     .eq("status", "scheduled")
     .select("id");
   if (!started?.length) {
-    logger.info("Stopped while it slept");
+    logger.info("Scheduled paper was cancelled before it woke; not writing it");
     return null;
   }
-  logger.info("Woken to write the edition");
+  logger.info("Scheduled paper woke up; writing it now");
   const settings = await settingsFor(db, userId);
   return { settings, ...today(settings.timeZone, new Date(printAt)) };
 }
@@ -83,15 +83,15 @@ async function stageStep(id: string, stage: string) {
     .select("id");
   if (error) throw error;
   if (!data.length) {
-    logger.info("Stopped by the reader");
+    logger.info("Reader pressed Stop; quitting the workflow");
     throw new FatalError("Stopped by the reader");
   }
-  logger.info(`Stage: ${stage}`);
+  logger.info({ stage }, `Stage shown to the reader: ${stage}`);
 }
 
 async function forecastStep(id: string, location: string, temperature: Settings["temperature"]) {
   "use step";
-  return step("Getting the forecast", () => getForecast(location, temperature), { editionId: id });
+  return step("Get the weather forecast", () => getForecast(location, temperature), { editionId: id });
 }
 
 // What the editor knows about the reader: the stories they follow (for Your Desk), the hard terms they know, and what
@@ -99,7 +99,7 @@ async function forecastStep(id: string, location: string, temperature: Settings[
 async function readerStep(id: string, userId: string): Promise<Reader> {
   "use step";
   return step(
-    "Reading what the reader knows",
+    "Load the reader's history",
     async () => {
       const db = admin();
       const since = new Date(Date.now() - RECALL_DAYS * 86_400_000).toISOString().slice(0, 10);
@@ -127,7 +127,11 @@ async function readerStep(id: string, userId: string): Promise<Reader> {
         known,
         read: recall(editions.data as Earlier[]),
       };
-      log.debug({ followed: reader.followed.length, known: reader.known.length, read: reader.read.length }, "Reader known");
+      const counts = { followedStories: reader.followed.length, knownTerms: reader.known.length, recentStories: reader.read.length };
+      log.debug(
+        counts,
+        `Reader's history: ${counts.followedStories} followed stories, ${counts.knownTerms} known terms, ${counts.recentStories} stories from the last ${RECALL_DAYS} days`,
+      );
       return reader;
     },
     { editionId: id, userId },
@@ -136,17 +140,17 @@ async function readerStep(id: string, userId: string): Promise<Reader> {
 
 async function researchStep(id: string, settings: Settings, date: string, reader: Reader) {
   "use step";
-  return step("Researching the news", () => research(settings, date, reader), { editionId: id });
+  return step("Research the news (Claude, one call per section)", () => research(settings, date, reader), { editionId: id });
 }
 
 async function writeStep(id: string, settings: Settings, date: string, notes: string, forecast: Forecast | null, reader: Reader) {
   "use step";
-  return step("Writing the edition", () => write(settings, date, notes, forecast ? describeForecast(forecast) : "", reader), { editionId: id });
+  return step("Write the stories and extras (Claude)", () => write(settings, date, notes, forecast ? describeForecast(forecast) : "", reader), { editionId: id });
 }
 
 async function picturesStep(id: string, settings: Settings, edition: Edition) {
   "use step";
-  return step("Drawing the pictures", () => drawPictures(settings, edition), { editionId: id });
+  return step("Draw the pictures", () => drawPictures(settings, edition), { editionId: id });
 }
 
 // Claude and image calls cost money, so retry them only once.
@@ -195,7 +199,7 @@ async function printStep(id: string, userId: string, settings: Settings, date: s
   const logger = log.child({ editionId: id, userId });
   const paper = assemble(parts.edition, parts.forecast, id, parts.names);
   const layout: Layout = { settings, date, yesterday: parts.yesterday, pictures: parts.images, fit: null };
-  const { pdf, fit, overflowing } = await step("Printing the PDF", () => renderPdf(paper, layout), { editionId: id, userId });
+  const { pdf, fit, overflowing } = await step("Render the PDF", () => renderPdf(paper, layout), { editionId: id, userId });
   if (overflowing.length) logger.warn({ pages: overflowing }, "Text is cut off");
   // The PDF for printing. The Paper page draws the edition again from its text and layout, with the pictures from storage.
   await upload(`${userId}/${id}.pdf`, pdf, "application/pdf");

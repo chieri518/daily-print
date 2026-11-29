@@ -23,7 +23,7 @@ Unknowns still to resolve. When one is answered, move the answer to [DECISIONS.m
 - **Web view in other browsers:** the fit is measured in Chromium. Firefox and Safari measure text slightly differently, so a line could wrap differently there and the end of a section be cut off. Is that rare enough, or should the Paper page check for it?
 - **Your Desk's room:** in the default pages it has about 110 words, which is tight for 5 updates with their headlines; the text shrinks to fit. Should it get a bigger spot by default?
 - **Word counts:** measured with sample text in the Classic typeface. Other typefaces and real headlines may fit more or less.
-- **Faster or cheaper:** Sonnet for research, or lower effort for writing, would be faster still. Compare editions side by side before switching. Is the Opinion section's research worth its time, when its editorial is about other stories?
+- **Is Haiku good enough?** Every call moved to Haiku 5.5 for cost (2026-11-28). Compare its editions with the Opus ones; if the writing falls short, try Sonnet for the stories only. Is the Opinion section's research worth its time, when its editorial is about other stories?
 - **Sources:** blocked sources are only an instruction to Claude. Web search can block domains for real, but readers type names ("The Daily Mail") rather than domains. Is the instruction enough?
 
 ## Technical

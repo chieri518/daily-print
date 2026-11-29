@@ -65,7 +65,7 @@ Pressing **Generate** adds a row to `editions` with status **writing**, starts t
 flowchart LR
   R["Reader<br/>followed stories · known words<br/>what they've read (recall)"] --> B & C
   A["Forecast<br/>Open-Meteo"] --> C
-  B["Research<br/>Claude, one call per section, all at once<br/>Your Desk: the followed stories"] --> C["Write<br/>stories (Opus) + extras (Sonnet), at once"]
+  B["Research<br/>Claude, one call per section, all at once<br/>Your Desk: the followed stories"] --> C["Write<br/>stories + extras, at once"]
   C --> D["Pictures<br/>illustration + comic, at once"]
   D --> E["Yesterday's puzzles<br/>+ birthdays"]
   E --> F["Print<br/>puzzles · layout · PDF · upload"]
@@ -132,7 +132,7 @@ The app logs with [pino](https://getpino.io), from [lib/log.ts](../lib/log.ts): 
 
 - **Where:** `logs/daily-print.log` (not committed), written as it happens, so a crash can't lose the last lines. On Vercel, standard output, which Vercel's runtime logs keep only briefly.
 - **Levels:** `debug` shows each step starting, `info` each step finishing and every action, `warn` refused requests and problems the paper works around (a missing picture, no forecast), `error` failures with the message and stack. `LOG_LEVEL` sets the lowest level shown: `debug` by default on your computer, `info` on Vercel.
-- **What's logged:** each workflow step of an edition with its time, each Claude call (model, turns, searches, tokens, cost, time), the server actions (Generate, Stop, settings, follow, Google disconnect, printer key), the API routes (scheduler, printer, Google and sign-in callbacks, PDF), the scheduler and sweep, and uncaught request errors (`onRequestError` in [instrumentation.ts](../instrumentation.ts), without the query string). Readers are logged by id, never by email. The keys `refresh_token`, `access_token`, `client_secret`, `key`, `token`, `authorization` and `cookie` are redacted, at the top level of a line and one level down.
+- **What's logged:** each workflow step of an edition with its time, each Claude call (model, turns, searches, input, cache and output tokens, cost, time; a failed Claude Code call logs Claude's own reason), the server actions (Generate, Stop, settings, follow, Google disconnect, printer key), the API routes (scheduler, printer, Google and sign-in callbacks, PDF), the scheduler and sweep, and uncaught request errors (`onRequestError` in [instrumentation.ts](../instrumentation.ts), without the query string). Readers are logged by id, never by email. The keys `refresh_token`, `access_token`, `client_secret`, `key`, `token`, `authorization` and `cookie` are redacted, at the top level of a line and one level down.
 - **Following one edition:** every line logged inside a step carries its `editionId`, so `grep <editionId> logs/daily-print.log` shows that edition from start to finish.
 - **In the workflow:** a workflow body (`"use workflow"`) may only call steps. What it imports is bundled where Node isn't available, and the logger can't load there. Log inside the steps.
 

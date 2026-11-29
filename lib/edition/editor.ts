@@ -265,7 +265,7 @@ ${preferences(settings)}`,
   );
   const failed = results.flatMap((r, k) => {
     if (r.status === "fulfilled") return [];
-    log.warn({ section: sections[k].title, err: r.reason }, "Research skipped a section");
+    log.warn({ section: sections[k].title, err: r.reason }, `Research failed, section left empty: ${sections[k].title}`);
     return [`${sections[k].title}: ${r.reason}`];
   });
   if (failed.length === results.length) throw new Error(`Research failed for every section. ${failed[0]}`);
@@ -331,7 +331,7 @@ ${forecast || "Not available. Leave the weather tip empty."}
 
 Research notes:
 ${notes}`,
-      { label: "Writing the extras", schema: Extras, fast: true },
+      { label: "Writing the extras", schema: Extras },
     ),
   ]);
   const edition: Edition = { ...Stories.parse(JSON.parse(stories.text)), ...Extras.parse(JSON.parse(extras.text)) };

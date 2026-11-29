@@ -13,7 +13,7 @@ const { log, step } = await import("./log.ts");
 const text = () => readFileSync("logs/daily-print.log", "utf8");
 const lines = () =>
   text().trim().split("\n").map((line) => JSON.parse(line));
-const find = (msg: string) => lines().find((line) => line.msg === msg);
+const find = (msg: string | RegExp) => lines().find((line) => (typeof msg === "string" ? line.msg === msg : msg.test(line.msg)));
 
 test("writes JSON lines with time, level and context", () => {
   log.child({ editionId: "e1" }).info({ userId: "u1" }, "hello");
@@ -42,7 +42,7 @@ test("logs a plain error object", () => {
 
 test("step logs its duration", async () => {
   assert.equal(await step("Testing", async () => 42), 42);
-  const line = find("Testing done");
+  const line = find(/^Testing: finished in \d+\.\ds$/);
   assert.equal(line.step, "Testing");
   assert.equal(typeof line.ms, "number");
 });
@@ -54,7 +54,7 @@ test("step logs and rethrows a failure", async () => {
     }),
     /boom/,
   );
-  const line = find("Breaking failed");
+  const line = find("Breaking: failed");
   assert.equal(line.level, 50);
   assert.equal(line.err.message, "boom");
   assert.ok(line.err.stack);
@@ -66,7 +66,7 @@ test("step adds its fields to every line inside it", async () => {
   }, { editionId: "e2" });
   log.info("outside");
   assert.equal(find("inner").editionId, "e2");
-  assert.equal(find("Context done").editionId, "e2");
+  assert.equal(find(/^Context: finished/).editionId, "e2");
   assert.equal(find("outside").editionId, undefined);
 });
 
