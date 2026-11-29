@@ -148,7 +148,7 @@ Running your own copy of the app and want the box to do something else? Change [
 
 ## If something goes wrong
 
-Start with the box's log, `tail /var/log/daily-print.log`, and the printing system's, `sudo tail -30 /var/log/cups/error_log`. The Editions page also shows why a paper didn't print.
+Start with the box's log, `tail /var/log/daily-print.log`, and the printing system's, `sudo tail -30 /var/log/cups/error_log`. The Editions page only says a paper wasn't printed; the box's error message is in the app's log (`grep "Print failed" logs/daily-print.log`).
 
 - **"No default destination" or nothing prints:** set `PRINTER` in the [printer settings](#printer-settings).
 - **"error: 401" in the log:** the app doesn't recognize the key: it was replaced or mistyped. Make a new key in Customize and run the new command.

@@ -220,11 +220,11 @@ async function upload(path: string, body: Uint8Array, contentType: string) {
   if (error) throw error;
 }
 
-// The reader sees a plain sentence saying which stage went wrong; the technical error goes to the logs.
+// The technical error goes to the logs. The Editions page tells the reader which stage went wrong, from `stage`.
 async function failStep(id: string, stage: string, message: string, stack?: string) {
   "use step";
   log.error({ editionId: id, stage, err: { message, stack } }, "Edition failed");
-  await save(id, { status: "failed", error: `Something went wrong while ${stage.toLowerCase()}. Please try again.` });
+  await save(id, { status: "failed" });
 }
 
 // Only finishes editions that are still being written, so one the reader stopped stays stopped.

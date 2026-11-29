@@ -58,16 +58,15 @@ export async function scheduleNext(userId: string, settings: Settings) {
 // printer box, 20 minutes before its print time. For one reader, or for everyone when `userId` is left out.
 export async function sweep(userId?: string) {
   const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
-  const fail = (status: string, error: string) => {
-    const query = admin().from("editions").update({ status: "failed", error }).eq("status", status).select("id");
+  // `reason` is a code the Editions page puts in readers' words.
+  const fail = (status: string, reason: "timeout" | "lost") => {
+    const query = admin().from("editions").update({ status: "failed", error: reason }).eq("status", status).select("id");
     return userId ? query.eq("user_id", userId) : query;
   };
   const [writing, waiting] = await Promise.all([
     // Started over 30 minutes ago: made with Generate before then, or printing over 10 minutes ago (woken 20 before)
-    fail("writing", "It took over 30 minutes, so it was given up.").or(
-      `and(print_at.is.null,created_at.lt.${ago(30)}),print_at.lt.${ago(10)}`,
-    ),
-    fail("scheduled", "It was never started: its scheduled job was lost.").lt("print_at", ago(0)),
+    fail("writing", "timeout").or(`and(print_at.is.null,created_at.lt.${ago(30)}),print_at.lt.${ago(10)}`),
+    fail("scheduled", "lost").lt("print_at", ago(0)),
   ]);
   if (writing.error) throw writing.error;
   if (waiting.error) throw waiting.error;
