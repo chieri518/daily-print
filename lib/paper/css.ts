@@ -37,10 +37,10 @@ h2 { font-family: var(--headline), serif; font-size: 1.6em; line-height: 1.1; ma
 .lead h2 { font-size: 2.4em; }
 .label { font-size: 0.75em; font-weight: bold; text-transform: uppercase; letter-spacing: 0.1em; }
 .deck { font-style: italic; margin-bottom: 0.5em; }
-.body { columns: var(--columns); column-gap: 1.5em; column-rule: 1px solid #999; text-align: justify; }
+.body { font-size: calc(var(--story-text) * 1em); columns: var(--columns); column-gap: 1.5em; column-rule: 1px solid #999; text-align: justify; }
 .body p:not(:first-child, .sources) { text-indent: 1em; }
-.pull-quote { margin: 0.5em 0; padding: 0.4em 0; border-top: 2px solid #000; border-bottom: 1px solid #000; font-family: var(--headline), serif; font-size: 1.25em; font-style: italic; line-height: 1.2; text-align: center; break-inside: avoid; }
-.body .sources { text-indent: 0; font-size: 0.8em; font-style: italic; margin-top: 0.3em; }
+.pull-quote { margin: 0.5em 0; padding: 0.4em 0; border-top: 2px solid #000; border-bottom: 1px solid #000; font-family: var(--headline), serif; font-size: calc(1.25em / var(--story-text)); font-style: italic; line-height: 1.2; text-align: center; break-inside: avoid; }
+.body .sources { text-indent: 0; font-size: calc(0.8em / var(--story-text)); font-style: italic; margin-top: 0.3em; }
 
 /* A compact chronology below each news story, shared by screen and print. */
 .story-timeline { margin-top: 0.7em; padding-top: 0.45em; border-top: 1px solid #999; break-inside: avoid; }

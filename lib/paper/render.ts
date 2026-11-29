@@ -68,8 +68,8 @@ async function show(page: Page, paper: Paper, layout: Layout) {
 // 2. a pull quote, at most one per section, since more looks like padding;
 // 3. the fillers (quote of the day, fun fact, on this day), each in the section of stories with the most room left,
 //    or else in a puzzle's or the weather's.
-// Finally it notes the empty height left in each section. The comic shrinks to fit its spot, so it's fixed at its size
-// first: otherwise a filler would squeeze it instead of overflowing.
+// Before the fillers, it notes the empty height under each section's stories. The comic shrinks to fit its spot, so
+// it's fixed at its size first: otherwise a filler would squeeze it instead of overflowing.
 // No named functions inside: `npm run paper` runs through tsx, which wraps them in a helper the browser doesn't have.
 async function measureFit(): Promise<{ fit: Fit; overflowing: number[] }> {
   await document.fonts.ready;
@@ -78,7 +78,8 @@ async function measureFit(): Promise<{ fit: Fit; overflowing: number[] }> {
   const overflowing = new Set<number>();
   sections.forEach((section) => {
     let size = 10;
-    while (size > 7.5 && section.scrollHeight > section.clientHeight) section.style.fontSize = `${(size -= 0.25)}pt`;
+    // At 8.25pt, story text (0.9em) is about 7.5pt, the smallest it goes.
+    while (size > 8.25 && section.scrollHeight > section.clientHeight) section.style.fontSize = `${(size -= 0.25)}pt`;
     if (size < 10) fontSizes[section.dataset.spot!] = size;
     if (section.scrollHeight > section.clientHeight) overflowing.add(Number(section.dataset.spot!.split(".")[0]) + 1);
   });
@@ -102,8 +103,22 @@ async function measureFit(): Promise<{ fit: Fit; overflowing: number[] }> {
     }),
   );
 
-  // A section's room: the height between its last item and its bottom, in pixels.
-  const fillers = [...document.querySelectorAll<HTMLElement>(".fillers .filler")].map((filler) => {
+  // The room left under the stories of each section of stories, in inches (96 pixels each), to see how well they fill
+  // the pages and for the fitting pass to lengthen them. It's measured before the fillers, which only fill what the
+  // stories leave and can move to another section when stories are rewritten. Puzzles and the weather are left out:
+  // their space is set by their design, not by the writing.
+  const space = Object.fromEntries(
+    sections.filter((section) => section.querySelector("article")).map((section) => {
+      const room = section.getBoundingClientRect().bottom - section.lastElementChild!.getBoundingClientRect().bottom;
+      return [section.dataset.spot!, Math.round(room / 96 * 100) / 100];
+    }),
+  );
+
+  // The fillers go in a random order, so a different one gets the most room each day, not always the quote of the
+  // day. A section's room: the height between its last item and its bottom, in pixels.
+  const items = [...document.querySelectorAll<HTMLElement>(".fillers .filler")];
+  const fillers: (string | null)[] = items.map(() => null);
+  items.map((filler, k) => ({ filler, k, order: Math.random() })).sort((a, b) => a.order - b.order).forEach(({ filler, k }) => {
     const roomiest = sections
       .map((section) => ({
         section,
@@ -113,19 +128,11 @@ async function measureFit(): Promise<{ fit: Fit; overflowing: number[] }> {
       .sort((a, b) => b.stories - a.stories || b.room - a.room);
     for (const { section } of roomiest) {
       section.append(filler);
-      if (section.scrollHeight <= section.clientHeight) return section.dataset.spot!;
+      if (section.scrollHeight <= section.clientHeight) return void (fillers[k] = section.dataset.spot!);
       filler.remove();
     }
-    return null;
   });
 
-  // The room left in each section of stories, in inches (96 pixels each), to see how well the stories fill the pages.
-  // Puzzles and the weather are left out: their space is set by their design, not by the writing.
-  const space = Object.fromEntries(
-    sections.filter((section) => section.querySelector("article")).map((section) => {
-      const room = section.getBoundingClientRect().bottom - section.lastElementChild!.getBoundingClientRect().bottom;
-      return [section.dataset.spot!, Math.round(room / 96 * 100) / 100];
-    }),
-  );
-  return { fit: { fontSizes, fillers, comicHeight, extras, space }, overflowing: [...overflowing] };
+  const storyText = Number(getComputedStyle(document.querySelector(".paper")!).getPropertyValue("--story-text"));
+  return { fit: { fontSizes, fillers, comicHeight, extras, space, storyText }, overflowing: [...overflowing] };
 }

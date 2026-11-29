@@ -17,11 +17,11 @@ Unknowns still to resolve. When one is answered, move the answer to [DECISIONS.m
 ## Writing and layout
 
 - **Layouts:** do the puzzles read well in one of three columns? Are 8 layouts enough, and which do readers actually use?
-- **Small gaps:** the fitting pass lengthens stories only under gaps of 0.4 inches or more, measured after the fillers. Is a smaller gap fine?
-- **Smallest readable size:** is text shrunk to 7.5pt readable on paper?
+- **Small gaps:** the fitting pass lengthens stories only under gaps of 0.4 inches or more, measured before the fillers (fillers move when stories are rewritten: on 2026-11-28 one hid a gap the pass then left at 1.5 inches). Is a smaller gap fine?
+- **Smallest readable size:** is 9pt story text comfortable on paper at home, and is story text shrunk to about 7.5pt still readable?
 - **Web view in other browsers:** the fit is measured in Chromium. Firefox and Safari measure text slightly differently, so a line could wrap differently there and the end of a section be cut off. Is that rare enough, or should the Paper page check for it?
 - **Your Desk's room:** in the default pages it holds about 450 characters as one story (500 on A4), and by the space model only two updates' headlines fit at all, so with 3 to 5 followed stories its text shrinks a lot. Should it get a bigger spot by default, or its updates a smaller headline?
-- **Character estimates:** measured in one typeface, with typical headlines (see DECISIONS). Other typefaces may fit more or less.
+- **Character estimates:** measured in one typeface, with typical headlines (see DECISIONS). Other typefaces may fit more or less. The 9pt figure is the 10pt measurement scaled by the measured 1.22, not every layout redrawn at 9pt: in a test paper, stories written to 95% of the budget fit at full size, leaving 0.2 to 0.7 inches, about what 10pt left.
 - **Faster or cheaper:** research now runs on Sonnet with 3 searches per section. Are its notes as good as Opus's? Lower effort for writing would be faster and cheaper still. Compare editions side by side. Is the Opinion section's research worth its time, when its editorial is about other stories?
 - **Sources:** blocked sources are only an instruction to Claude. Web search can block domains for real, but readers type names ("The Daily Mail") rather than domains. Is the instruction enough?
 

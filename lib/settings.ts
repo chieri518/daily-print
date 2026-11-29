@@ -59,7 +59,8 @@ export const STRIP_WIDTH = 4;
 
 // The shortest a section's shorter stories can be: about two paragraphs. A section is offered two or three stories only
 // when each shorter one gets this much and the main story at least half, so readers get fewer, fuller stories.
-export const SHORT_STORY_CHARACTERS = 400;
+// It was 400 at 10pt; 9pt story text holds 1.22 times as much, so sections hold as many stories as they did, longer.
+export const SHORT_STORY_CHARACTERS = 500;
 
 // The comic's shape in a spot: a 3:1 strip when it's wide, four panels stacked (1:2) when it's tall enough, or 2 × 2.
 export function comicShape({ width, height }: { width: number; height: number }) {

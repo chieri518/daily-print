@@ -14,7 +14,9 @@
 
 ## Quality
 
-- [ ] Check the character estimates in `lib/edition/space.ts` against new editions (measured by drawing every layout with stories of typical length; see DECISIONS), using the empty space saved in each edition's fit, and the puzzle heights
+- [ ] Check the character estimates in `lib/edition/space.ts` against new editions (measured by drawing every layout with stories of typical length; see DECISIONS), using the empty space saved in each edition's fit (under the stories, before fillers, since 2026-11-28), and the puzzle heights
+- [ ] Check what an edition really costs: local editions logged about $1.43 of Claude calls each (Nov 21 to 28: research ~$0.60, writing ~$0.55, fitting ~$0.25), before pictures. The demo-day poster says under 50¢
+- [ ] Compare the first editions with 9pt story text and in-depth research notes with the November 9 edition: are the stories long enough to read like a real newspaper, and is 9pt comfortable on paper?
 - [ ] After a week of editions: how often the fitting pass runs ("Rewriting to fit" in the log), whether its rewrites hit their lengths, how much space is still empty, and how often timelines and pull quotes fit
 - [ ] Measure an edition's real cost on the API (not `USE_CLAUDE_CODE`, whose cost is Claude Code's own estimate) with research on Sonnet, and with each writing model
 - [ ] Add the pictures' cost to each edition's cost

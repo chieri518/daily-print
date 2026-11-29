@@ -13,11 +13,12 @@ const TRACKS = 6; // the layouts' grid; see LAYOUTS
 // Measured by drawing every layout at 10pt with stories of typical length (see DECISIONS.md): the story text a square
 // inch holds, spaces included, and what each story's headline, deck and sources take from a spot. They take a height,
 // and an area, since they wrap onto more lines in a narrow spot. A lead story's bigger headline takes more height.
-const CHARACTERS_PER_SQUARE_INCH = 68;
+// Story text is 9pt (STORY_TEXT in newspaper.tsx), which holds 1.22 times what 10pt does (measured): 68 became 83.
+const CHARACTERS_PER_SQUARE_INCH = 83;
 const STORY_HEIGHT = 0.7;
 const HEADLINE_AREA = 3; // square inches
 const LEAD_HEADLINE = 0.7;
-const LEAD_STORY_CHARACTERS = 1240; // a spot with room for this much as one story leads with a big headline
+const LEAD_STORY_CHARACTERS = 1510; // a spot with room for this much as one story leads with a big headline
 const CHARACTERS_PER_WORD = 6.2;
 
 export type Size = { width: number; height: number };

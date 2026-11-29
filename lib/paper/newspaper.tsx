@@ -29,16 +29,21 @@ import { todayLine } from "../extras/weather.ts";
 
 // How the printed pages came out: the font size of each section that shrank to fit, by spot, the section each filler
 // went into (or null if it fit nowhere), the comic's height, the timelines and pull quotes there was room for (e.g.
-// "3f9a21c4-2:timeline"), and the empty height left in each section, in inches. render.ts measures it in Chromium.
+// "3f9a21c4-2:timeline"), the empty height left under each section's stories before the fillers, in inches, and the
+// size of story text, in em of its section's. render.ts measures it in Chromium.
 // Older editions shrank whole pages: their font sizes are by page number ("0"). Editions laid out before `extras`
-// showed every timeline and no pull quotes.
+// showed every timeline and no pull quotes. Editions laid out before `storyText` set story text at 1em.
 export type Fit = {
   fontSizes: Record<string, number>;
   fillers: (string | null)[];
   comicHeight: number | null;
   extras?: string[];
   space?: Record<string, number>;
+  storyText?: number;
 };
+
+// Story text is 0.9em of its section's size: 9pt at full size, like a real newspaper, so stories can be longer.
+export const STORY_TEXT = 0.9;
 
 // Draws a story's timeline or pull quote where there was room for it. While measuring, each is drawn hidden, for
 // render.ts to try.
@@ -66,6 +71,7 @@ export function Newspaper({ paper, layout, follow }: { paper: Paper; layout: Lay
     "--body": `"${fonts.body}"`,
     "--page-width": size.width,
     "--page-height": size.height,
+    "--story-text": fit ? (fit.storyText ?? 1) : STORY_TEXT,
   } as CSSProperties;
 
   // Small items for sections with space left: render.ts measures where each fits, or leaves it out.
@@ -302,10 +308,11 @@ function Article(props: { story: Story; lead?: boolean; figure: ReactNode; butto
 
 // A story's pull quote, if it has one. It's printed after the first paragraph as an excerpt, so it must be word for word
 // from the third paragraph or later (ignoring surrounding quote marks and end punctuation): the reader doesn't meet
-// the same words twice in a row. Older editions have none.
+// the same words twice in a row. It must start like a sentence, with a capital letter or a number: a fragment from
+// mid-sentence ("tracks bombs and missiles…") reads badly. Older editions have none.
 function pullQuote(s: Story) {
   const quote = s.pullQuote?.trim().replace(/^["“]+|["”.,;:!?]+$/g, "");
-  if (!quote || !s.paragraphs.slice(2).join(" ").includes(quote)) return "";
+  if (!quote || !/^[\p{Lu}\d]/u.test(quote) || !s.paragraphs.slice(2).join(" ").includes(quote)) return "";
   // Stripping the opening mark of a quote that ends midway ("Not here," she said) leaves its closing one alone.
   return (quote.match(/["“”]/g) ?? []).length % 2 ? `“${quote}` : quote;
 }

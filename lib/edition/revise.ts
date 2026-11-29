@@ -48,12 +48,12 @@ function misfits(paper: Paper, settings: Settings, fit: Fit): Misfit[] {
       const now = stories.reduce((sum, s) => sum + s.paragraphs.join(" ").length, 0);
       const { headline, scene } = paper.illustration;
       const pictured = i === 0 && j === illustrated && scene && stories.some((s) => s.headline === headline);
-      const room = characters(size, stories.length) - (pictured ? pictureCharacters(size.width) : 0);
+      const picture = pictured ? pictureCharacters(size.width) : 0;
       const gap = fit.space?.[spot] ?? 0;
       const fontSize = fit.fontSizes[spot] ?? 10;
       const target =
         fontSize < SMALLEST_SIZE
-          ? Math.min(room, Math.round(now * 0.9))
+          ? Math.min(characters(size, stories.length) - picture, Math.round(now * 0.9))
           : fontSize === 10 && gap >= LARGEST_GAP
             ? now + charactersIn(size.width, gap * 0.9)
             : now;
@@ -80,10 +80,10 @@ async function revise(paper: Paper, settings: Settings, notes: string, off: Misf
 
 Rules:
 - A section's length is the characters of its stories' paragraphs, spaces included. Stay within the range: text over it shrinks on paper, and text under it leaves white space.
-- To shorten, cut the least important sentences and paragraphs. Keep the main facts and each story's first paragraph, and keep the first story at least half the section.
+- To shorten, cut the least important sentences and paragraphs, keeping the main facts, each story's first paragraph, and every story at least two paragraphs.
 - To lengthen, add facts from the research notes: more detail, context, a quote. Never pad, never repeat, and never add a fact that isn't in the notes. If the notes have nothing more worth telling, return the story as it is.
 - Keep the tone (${TONES[settings.tone].guide}) and reading level (${READING_LEVELS[settings.readingLevel]}).
-- A story of 3 or more paragraphs keeps a pull quote copied word for word from its third paragraph or later; otherwise it's empty.
+- A story of 3 or more paragraphs keeps a pull quote: a whole sentence, starting with its capital letter, copied word for word from its third paragraph or later; otherwise it's empty.
 - Return every story below by its id, with its new paragraphs and pull quote.
 
 ${sections.join("\n\n")}

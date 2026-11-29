@@ -25,10 +25,12 @@ async function geocode(location: string) {
   return null;
 }
 
-// Returns null if the location can't be found or the weather service fails, so the paper still prints without it.
+// Returns null if the location can't be found or the weather service fails twice, so the paper still prints without
+// it. It's tried twice because the service sometimes times out for a moment, and it's free.
 export async function getForecast(location: string, temperature: "fahrenheit" | "celsius") {
+  const attempt = () => fetchForecast(location, temperature);
   try {
-    return await fetchForecast(location, temperature);
+    return await attempt().catch(attempt);
   } catch (error) {
     console.warn(`The forecast isn't available: ${error}`);
     return null;
