@@ -1,3 +1,4 @@
+import { log } from "@/lib/log";
 import { PRINT_WINDOW_MS, printerOwner } from "@/lib/printing/printer";
 import { sweep } from "@/lib/printing/schedule";
 import { admin } from "@/lib/supabase/admin";
@@ -6,7 +7,9 @@ import { admin } from "@/lib/supabase/admin";
 // come, and it's less than an hour late (after that the paper is skipped). Otherwise answers "204 No Content".
 export async function GET(request: Request) {
   const userId = await printerOwner(request);
-  if (!userId) return new Response("Unknown printer key", { status: 401 });
+  if (!userId) {
+    return new Response("Unknown printer key", { status: 401 });
+  }
   await sweep(userId); // the box asks every 2 minutes, so a stuck paper is noticed soon
 
   const now = Date.now();
@@ -23,9 +26,13 @@ export async function GET(request: Request) {
     .order("print_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (!edition) return new Response(null, { status: 204 });
+  if (!edition) {
+    log.debug({ userId }, "Nothing to print");
+    return new Response(null, { status: 204 });
+  }
 
   const { data, error } = await db.storage.from("editions").createSignedUrl(`${userId}/${edition.id}.pdf`, 600);
   if (error) throw error;
+  log.info({ userId, editionId: edition.id }, "Handed paper to printer");
   return Response.json({ id: edition.id, pdf: data.signedUrl });
 }

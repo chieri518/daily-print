@@ -54,6 +54,7 @@ flowchart LR
 | **Printer API** | Answers the printer box: the paper to print, if any, and its report afterwards | [app/api/printer](../app/api/printer/), [lib/printing/printer.ts](../lib/printing/printer.ts) |
 | **Printer box** | A Mac or Raspberry Pi (or other Linux computer) that checks every 2 minutes, prints the paper through CUPS with the owner's printer settings, and reports back | [public/printer/](../public/printer/), [PRINTER_SETUP.md](PRINTER_SETUP.md) |
 | **Edition pipeline** | The work itself, shared by the workflow and `npm run paper`: research, writing, pictures, puzzles, layout, PDF | [lib/](../lib/) |
+| **Logs** | What the app did and where it failed, as one line per event | [lib/log.ts](../lib/log.ts) |
 | **Supabase** | Who you are (Auth), your settings (`papers`), each edition and its status (`editions`), your printer box's key (`printers`), your Google connection (`google_connections`), the stories you follow (`followed_stories`) and the PDFs (Storage) | [supabase/migrations/](../supabase/migrations/) |
 
 ## Making an edition
@@ -64,7 +65,7 @@ Pressing **Generate** adds a row to `editions` with status **writing**, starts t
 flowchart LR
   R["Reader<br/>followed stories · known words<br/>what they've read (recall)"] --> B & C
   A["Forecast<br/>Open-Meteo"] --> C
-  B["Research<br/>Claude, one call per section, all at once<br/>Your Desk: the followed stories"] --> C["Write<br/>stories (Opus) + extras (Sonnet), at once"]
+  B["Research<br/>Claude, one call per section, all at once<br/>Your Desk: the followed stories"] --> C["Write<br/>stories + extras, at once"]
   C --> D["Pictures<br/>illustration + comic, at once"]
   D --> E["Yesterday's puzzles<br/>+ birthdays"]
   E --> F["Print<br/>puzzles · layout · PDF · upload"]
@@ -72,7 +73,7 @@ flowchart LR
 
 First it loads what the editor should know about the **reader**: the stories they follow, the hard terms they know, and what they've already read. **Recall** ([lib/edition/recall.ts](../lib/edition/recall.ts)) works that out from their ready editions of the last 14 days, with no Claude call and no table of its own. Each story becomes a **thread** with the stories that `continues` it, listed once with its latest id and the days it ran. Only the newest edition of each day counts as read, and Your Desk is left out. Each section's research gets the threads from that section and looks for other news unless one has a real development; the editor gets them all, writes only what's new on a thread, and sets `continues` to its id. This is the start of the reader's knowledge graph.
 
-Before each costly step, the workflow checks that the edition is still **writing**, and in the same query saves the step it's starting (`stage`, for example "Researching the news"), which the Paper and Editions pages show. When it finishes, it sets the status to **ready** and saves the text and puzzles. If anything fails, it sets **failed** with the error, which the Editions page shows.
+Before each costly step, the workflow checks that the edition is still **writing**, and in the same query saves the step it's starting (`stage`, for example "Researching the news"), which the Paper and Editions pages show. When it finishes, it sets the status to **ready** and saves the text and puzzles. If anything fails, it sets **failed** and logs the technical error. The Editions page words the failure itself, from the `stage` it reached ("Something went wrong while researching the news"), or from a reason code the sweep records (`timeout`, `lost`, below); it never shows what else is in `error`.
 
 The paper is drawn by React components ([lib/paper/newspaper.tsx](../lib/paper/newspaper.tsx)) with one stylesheet ([lib/paper/css.ts](../lib/paper/css.ts), scoped to `.paper`). The print step draws them in Chromium and measures the **fit**: each page's font size after shrinking to fit, which section each filler went into, and the comic's height. It prints the PDF from the pages drawn with that fit, and saves the edition's **layout** (settings, date, yesterday's puzzles, picture paths and the fit) next to its text. The pictures go to Storage (`<reader>/<edition>-illustration` and `-comic`). The **Paper** page draws the latest edition with the same components, layout and stylesheet, so it lays out exactly like the PDF, and it's a real web page that new features can build on. Story text is hyphenated by the code (soft hyphens), not the browser, so every browser breaks lines where the PDF does. Hard terms the editor picked are wrapped in `.term` spans; only the site's stylesheet underlines them, and the Paper page shows their definitions. The Paper page also passes `Newspaper` a **follow button** for each story (`app/client.tsx`), which the PDF never gets: it sits on the rule above the story, positioned so it moves no text. Each story has a short **id** (`withIds` in [lib/edition/editor.ts](../lib/edition/editor.ts)), from its edition's id and its place in the paper, so older papers get the same ids when read. Following saves the story's id, headline and deck in `followed_stories`; the next edition's research looks up what's new on each, and the editor writes an update on each in **Your Desk**, with the id of the story it `updates`. On screen, a small `@media screen` block shows the pages as sheets on a gray background.
 
@@ -124,6 +125,18 @@ Readers set a **print time** in Customize. Their time zone comes from their brow
 6. **Sweeping up.** A workflow can be lost (for example, `next build` locally) or crash, leaving its paper **writing** or **scheduled** forever, which would also stop the reader's next paper being scheduled. `sweep` in [lib/printing/schedule.ts](../lib/printing/schedule.ts) marks **failed** any paper written for over 30 minutes, or still waiting after its print time. It runs in the daily scheduler (for everyone, before scheduling), each time a printer box checks in (for its reader) and before Generate. A paper made after this for the same edition is thrown away, since the workflow only saves editions that are still **writing**.
 
 **The printer key.** The box proves which reader it belongs to with a secret key, made with **Set up a printer box** in Customize. The key is shown once, inside a setup command to run on the Pi. The app keeps only a scrambled copy (a hash), so the key can't be read back from the database. The Pi saves the key in `/etc/daily-print.conf` and sends it with every request. Making a new key replaces the old one, which stops working.
+
+## Logs
+
+The app logs with [pino](https://getpino.io), from [lib/log.ts](../lib/log.ts): one JSON line per event.
+
+- **Where:** `logs/daily-print.log` (not committed), written as it happens, so a crash can't lose the last lines. On Vercel, standard output, which Vercel's runtime logs keep only briefly.
+- **Levels:** `debug` shows each step starting, `info` each step finishing and every action, `warn` refused requests and problems the paper works around (a missing picture, no forecast), `error` failures with the message and stack. `LOG_LEVEL` sets the lowest level shown: `debug` by default on your computer, `info` on Vercel.
+- **What's logged:** each workflow step of an edition with its time, each Claude call (model, turns, searches, input, cache and output tokens, cost, time; a failed Claude Code call logs Claude's own reason), the server actions (Generate, Stop, settings, follow, Google disconnect, printer key), the API routes (scheduler, printer, Google and sign-in callbacks, PDF), the scheduler and sweep, and uncaught request errors (`onRequestError` in [instrumentation.ts](../instrumentation.ts), without the query string). Readers are logged by id, never by email. The keys `refresh_token`, `access_token`, `client_secret`, `key`, `token`, `authorization` and `cookie` are redacted, at the top level of a line and one level down.
+- **Following one edition:** every line logged inside a step carries its `editionId`, so `grep <editionId> logs/daily-print.log` shows that edition from start to finish.
+- **In the workflow:** a workflow body (`"use workflow"`) may only call steps. What it imports is bundled where Node isn't available, and the logger can't load there. Log inside the steps.
+
+`npm run paper` prints its own progress on screen and sends the details to the same file.
 
 ## Without the web app: `npm run paper`
 

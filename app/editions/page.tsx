@@ -7,6 +7,19 @@ import { PRINT_WINDOW_MS } from "@/lib/printing/printer";
 import { getReader, loadSettings } from "@/lib/supabase/server";
 import { fullDate } from "@/lib/today";
 
+// The reasons the app records when it gives up on a paper (sweep in lib/printing/schedule.ts), in readers' words.
+// Anything else in `error` is never shown: technical errors go to the logs.
+const GIVEN_UP: Record<string, string> = {
+  timeout: "It took over 30 minutes, so it was given up.",
+  lost: "It was never started: its scheduled job was lost.",
+};
+
+// What a reader sees when a paper fails: the recorded reason, or the stage it was at.
+function failure({ error, stage }: { error: string | null; stage: string | null }) {
+  if (error && Object.hasOwn(GIVEN_UP, error)) return GIVEN_UP[error];
+  return `Something went wrong${stage ? ` while ${stage.toLowerCase()}` : ""}. Please try again.`;
+}
+
 export default async function Editions() {
   const reader = await getReader();
   if (!reader) redirect("/");
@@ -29,7 +42,8 @@ export default async function Editions() {
   const printStatus = (e: NonNullable<typeof editions>[number]) => {
     if (!e.print_at) return null;
     if (e.printed_at) return `Printed at ${time(e.printed_at)}`;
-    if (e.print_error) return `Not printed: ${e.print_error}`;
+    // The box's own error message goes to the logs, not the page.
+    if (e.print_error) return "Not printed (the printer box couldn't print it)";
     if (Date.parse(e.print_at) + PRINT_WINDOW_MS < Date.now()) return "Not printed (the printer box didn't take it)";
     return `Prints at ${time(e.print_at)}`;
   };
@@ -67,7 +81,7 @@ export default async function Editions() {
                   </a>
                 </>
               )}
-              {e.status === "failed" && `Didn’t finish. ${e.error ?? "Please try again."}`}
+              {e.status === "failed" && `Didn’t finish. ${failure(e)}`}
               {e.status === "stopped" && "Stopped"}
             </span>
           </li>

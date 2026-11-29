@@ -4,7 +4,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { useClaudeCode } from "../lib/edition/claude.ts";
 import { assemble, research, write } from "../lib/edition/editor.ts";
 import { drawPictures } from "../lib/extras/illustrate.ts";
-import { step } from "../lib/edition/log.ts";
+import { log, step } from "../lib/log.ts";
 import { renderPdf } from "../lib/paper/render.ts";
 import { Settings } from "../lib/settings.ts";
 import { today } from "../lib/today.ts";
@@ -19,6 +19,8 @@ console.log(
     useClaudeCode ? "Claude Code" : "the Claude API"
   }. This takes a few minutes...`,
 );
+console.log("Details go to logs/daily-print.log.");
+log.info({ claude: useClaudeCode ? "claude-code" : "api" }, "Writing today's paper");
 const started = Date.now();
 // The paper remembers its reader only in the web app: this command writes as if for a new reader, so Your Desk, if the
 // paper has it, says how to follow a story.
@@ -53,8 +55,10 @@ if (!process.env.OPENAI_API_KEY && !process.env.GEMINI_API_KEY) {
   console.warn("No pictures: add OPENAI_API_KEY or GEMINI_API_KEY to .env to draw the illustration and comic.");
 }
 if (overflowing.length) console.warn(`Warning: text is cut off on page ${overflowing.join(", ")}.`);
+const minutes = Math.round((Date.now() - started) / 60000);
+log.info({ costUsd, minutes }, "Paper finished");
 console.log(
-  `Saved ${file}.pdf in ${Math.round((Date.now() - started) / 60000)} minutes. Cost: $${costUsd.toFixed(2)}${
+  `Saved ${file}.pdf in ${minutes} minutes. Cost: $${costUsd.toFixed(2)}${
     useClaudeCode ? " (estimate; your Claude subscription covers it)" : ""
   } plus the pictures`,
 );

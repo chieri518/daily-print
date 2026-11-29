@@ -1,3 +1,4 @@
+import { log } from "@/lib/log";
 import { scheduleNext, sweep } from "@/lib/printing/schedule";
 import { settingsOrDefaults } from "@/lib/settings";
 import { admin } from "@/lib/supabase/admin";
@@ -7,11 +8,13 @@ import { admin } from "@/lib/supabase/admin";
 export async function GET(request: Request) {
   // Without a secret, the header to match would be "Bearer undefined", which anyone can send.
   if (!process.env.CRON_SECRET || request.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`) {
+    log.warn("Cron refused: bad secret");
     return new Response("Unauthorized", { status: 401 });
   }
   await sweep(); // first, so a lost paper doesn't stop its reader's next one being scheduled
   const { data: papers, error } = await admin().from("papers").select("user_id, settings");
   if (error) throw error;
   for (const paper of papers) await scheduleNext(paper.user_id, settingsOrDefaults(paper.settings));
+  log.info({ scheduled: papers.length }, "Cron scheduled papers");
   return Response.json({ scheduled: papers.length });
 }
