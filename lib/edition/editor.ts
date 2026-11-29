@@ -7,13 +7,13 @@ import {
   FEATURES,
   hasDesk,
   isDesk,
-  MAIN_STORY_WORDS,
   READING_LEVELS,
+  SHORT_STORY_CHARACTERS,
   TONES,
   type Section,
   type Settings,
 } from "../settings.ts";
-import { illustratedSpot, measure, pictureWords, words } from "./space.ts";
+import { characters, illustratedSpot, measure, pictureCharacters, type Size } from "./space.ts";
 import type { Forecast } from "../extras/weather.ts";
 
 const Story = z.object({
@@ -28,8 +28,14 @@ const Story = z.object({
       event: z.string().describe("One development in at most 10 words"),
     }))
     .max(3)
-    .describe("Exactly 3 sourced milestones, oldest first, or an empty array when fewer than 3 are verified"),
-  whyItMatters: z.string().describe("A fresh consequence in at most 12 words, only if the story does not already explain it. Empty otherwise"),
+    .describe(
+      "For a news story: exactly 3 dated milestones verified by the notes, oldest first: what started it, a meaningful change, and where it stands now. Never invent dates. An empty array when the notes don't verify 3, and for editorials and other pieces that aren't news",
+    ),
+  pullQuote: z
+    .string()
+    .describe(
+      "For a story of 3 or more paragraphs: its most striking whole sentence, copied word for word from its third paragraph or later, at most 25 words. Empty otherwise",
+    ),
   terms: z
     .array(
       z.object({
@@ -53,7 +59,7 @@ const Stories = z.object({
       headline: z.string().describe("The headline of the story it goes with, exactly as you wrote it. Empty for none"),
       scene: z.string().describe("What the black-and-white illustration shows. Empty for none"),
     })
-    .describe("A picture for one light or neutral story; see the rules"),
+    .describe("A picture for one light or neutral story, or none; see the rules"),
   pages: z
     .array(z.object({ sections: z.array(z.object({ stories: z.array(Story) })) }))
     .describe("Every page and section from the plan, in the same order"),
@@ -110,7 +116,8 @@ const Extras = z.object({
 
 // What the editor writes. Each story gets an id when the paper is assembled.
 type Written = z.infer<typeof Story>;
-export type Story = Written & { id: string };
+// Older editions also have whyItMatters, a line printed under the timeline.
+export type Story = Written & { id: string; whyItMatters?: string };
 export type Edition = z.infer<typeof Stories> & z.infer<typeof Extras>;
 
 // A paper's stories, page by page and section by section.
@@ -178,22 +185,35 @@ export function assemble(edition: Edition, forecast: Forecast | null, seed: stri
 const storySections = (settings: Settings) =>
   settings.pages.flatMap((p) => p.slots).filter((s): s is Section => !!s && !s.kind);
 
-// The page plan: every section in order, and how many words fit in its spot. Empty spots are left out.
+// How many stories a section holds: one, or in a big section two or three, when the main story keeps at least half
+// and each shorter one gets SHORT_STORY_CHARACTERS.
+function mostStories(size: Size) {
+  const fit = (stories: number) => characters(size, stories);
+  return fit(3) >= 4 * SHORT_STORY_CHARACTERS ? 3 : fit(2) >= 2 * SHORT_STORY_CHARACTERS ? 2 : 1;
+}
+
+const say = (n: number) => n.toLocaleString("en-US");
+
+// What a section holds, for the page plan: its stories and the length of each. The main story gets what the shorter
+// ones leave.
+function storyPlan(size: Size) {
+  const count = mostStories(size);
+  const main = characters(size, count) - (count - 1) * SHORT_STORY_CHARACTERS;
+  return count === 1
+    ? `one story of about ${say(main)} characters`
+    : `${count} stories: a main story of about ${say(main)} characters, and ${count === 2 ? "a shorter one" : "two shorter ones"} of about ${say(SHORT_STORY_CHARACTERS)}`;
+}
+
+// The page plan: every section in order, and what it holds. Empty spots are left out.
 function pagePlan(settings: Settings) {
-  const illustrated = illustratedSpot(settings);
   return settings.pages
     .map((page, i) => {
       const space = measure(page, i === 0, settings.paperSize);
       const lines = page.slots.flatMap((s, j) => {
         if (!s) return [];
         if (s.kind) return [`${FEATURES[s.kind].title}. Made automatically: leave its stories empty.`];
-        // Leave room for chronology rules, dates and dots as well as story text.
-        const fit = Math.floor(words(space[j]!) * 0.75 / 10) * 10;
-        const size =
-          i === 0 && j === illustrated
-            ? `About ${Math.max(0, fit - pictureWords(space[j]!.width))} words with the illustration, or ${fit} without it.`
-            : `About ${fit} words.`;
-        return [`${s.title} (${s.about}). ${size}`];
+        const holds = isDesk(s) ? `about ${say(characters(space[j]!))} characters in all` : storyPlan(space[j]!);
+        return [`${s.title} (${s.about}): ${holds}.`];
       });
       const list = lines.map((line, k) => `  - Section ${k + 1}: ${line}`).join("\n");
       return `Page ${i + 1}${i === 0 ? " (front page, below the masthead)" : ""}:\n${list}`;
@@ -205,9 +225,12 @@ function pagePlan(settings: Settings) {
 function pictureRule(settings: Settings) {
   const spot = illustratedSpot(settings);
   if (spot < 0) return "- This paper has no illustration: leave it empty.";
+  const size = measure(settings.pages[0], true, settings.paperSize)[spot]!;
   return `- The illustration goes with one light or neutral story in the front page's ${
     settings.pages[0].slots[spot]!.title
-  } section. Never illustrate violence, death, injury, war, disasters, crime or grief. If no story there suits, leave it empty and write the extra words instead. Put the illustrated story first in its section.`;
+  } section, never with violence, death, injury, war, disasters, crime or grief. It takes the place of about ${say(
+    pictureCharacters(size.width),
+  )} characters: if you add it, write that section's main story that much shorter. If no story there suits, leave it empty.`;
 }
 
 // What the reader asked for beyond the page plan, for both steps.
@@ -225,7 +248,7 @@ function preferences(settings: Settings) {
 const continueRule = (read: Thread[]) =>
   alreadyRead(
     read,
-    `Don't tell them again. When the notes have real news on one, write a shorter story about only what's new, with one sentence of background, and set "continues" to its id exactly as listed (without the brackets).`,
+    `Don't tell them again. When the notes have real news on one, tell only what's new, with a sentence of background, and set "continues" to its id exactly as listed (without the brackets).`,
   ) || `Leave "continues" empty.`;
 
 // Your Desk's rule for the editor: an update on each followed story, or a note on how to follow one.
@@ -233,7 +256,7 @@ function deskRule(settings: Settings, { followed }: Reader) {
   if (!hasDesk(settings)) return "";
   if (!followed.length)
     return `- Your Desk: the reader follows no stories yet. Write one short note labeled "From the editor", with no sources, saying that pressing + next to a story on the Paper page follows it, and its updates appear here.`;
-  return `- Your Desk, whatever its size, holds one short update for each story the reader follows, the most news first, with "updates" set to the followed story's id exactly as listed (without the brackets). A story with no news in the notes gets a short headline and one sentence saying so. News about a followed story goes in Your Desk, not in another section. The followed stories:
+  return `- Your Desk holds one short update for each story the reader follows, the most news first, with "updates" set to the followed story's id exactly as listed (without the brackets). A story with no news in the notes gets a short headline and one sentence saying so. When another section's notes cover a followed story, it runs there, and its update here is one sentence saying where. The followed stories:
 ${listFollowed(followed)}`;
 }
 
@@ -246,6 +269,8 @@ export async function research(settings: Settings, date: string, { followed, rea
   const results = await Promise.allSettled(
     sections.map((s) => {
       if (isDesk(s) && !followed.length) return { text: "The reader follows no stories yet.", usd: 0 };
+      // Search results are most of research's cost. Your Desk gets a search for each followed story.
+      const searches = isDesk(s) ? Math.max(3, followed.length) : 3;
       const task = isDesk(s)
         ? `Find what's new in the last 24 hours on each story the reader follows, or say there's nothing new:\n${listFollowed(followed)}`
         : `Find the most important news from the last 24 hours for this section: ${s.title} (${s.about}).
@@ -255,10 +280,10 @@ ${alreadyRead(read.filter((t) => t.section === s.title), "Find other news, unles
           `Today is ${date}. You are researching one section of a personal newspaper for a reader in ${settings.location}.
 ${task}
 ${s.sources?.length ? `Prefer these sources: ${s.sources.join(", ")}.` : ""}
-For every story, give the key facts and the source names and URLs. Write notes, not articles. Be quick: a few searches are enough.
+Cover the few most important stories in depth rather than many briefly. For every story, give enough for a full newspaper story: the key facts, the background, figures, who said what (with exact quotes) and what happens next, with the source names and URLs. Write notes, not articles. Use at most ${searches} searches.
 Include up to 3 dated milestones showing how each story developed, from earlier background to the latest news. Only include dates and events verified by the sources; do not invent history or future developments.
 ${preferences(settings)}`,
-          { label: `Research: ${s.title}`, search: true },
+          { label: `Research: ${s.title}`, model: "sonnet", searches },
         );
       return call().catch(call); // retried once, like every Claude call
     }),
@@ -292,16 +317,11 @@ ${pagePlan(settings)}
 
 Rules:
 - Write in English. Tone: ${TONES[settings.tone].guide}. Reading level: ${READING_LEVELS[settings.readingLevel]}.
-- News stories must only use facts from the notes, and must list their sources.
-- Add a compact timeline to a news story only when the notes verify at least 3 distinct, dated developments in chronological order: what started the story, a meaningful change, and its current status. End with what is known now, without repeating the headline. Each event is at most 10 words. Use exactly 3 milestones or an empty array; never include a 2-event timeline. Use an empty array for editorials and other non-news pieces. Never invent dates or predictions.
-- Fill whyItMatters with one sourced, concrete consequence of this development, at most 12 words, only when the timeline has 3 events and the article does not already explain it. Otherwise leave it empty. It is printed beneath the timeline and counts toward the section's space.
-- Timeline text counts toward the section's word limit. Reserve roughly 0.7 inches of section height for each timeline by shortening the article body; allow more room in narrow sections. Keep timelines concise so they fit below the story.
-- Pieces you write yourself, such as editorials and analysis, must say so in their label (e.g. "Editorial").
-- The word counts are limits: the paper is printed, and text that doesn't fit is cut off. Stay at or under them.
-- A section of under ${MAIN_STORY_WORDS} words holds one story. Bigger sections hold a main story and at most two shorter ones. Every extra story's headline takes space from the words.
+- News stories use only facts from the notes, and list their sources. Pieces you write yourself, such as editorials and analysis, say so in their label (e.g. "Editorial").
+- Write each story to its length in the plan, give or take a tenth: that's its space on paper, in characters of its paragraphs, spaces included. If the notes don't have enough for it, write what there is: never pad.
+- Write like a good newspaper: the news first, then the background, figures, who said what and what happens next, in clear, short paragraphs.
 - Don't tell the same story in two sections.
 - ${continueRule(read)}
-- Write like a good newspaper: clear, concrete and short paragraphs.
 - In each story's terms, list the hard words and acronyms a reader at this reading level may not know, with what they mean in the story. Leave out words and acronyms most readers know (e.g. "TV", "NASA"). Often there are none.${
         known.length ? `\n- This reader already knows these, so never list them as terms: ${known.join(", ")}.` : ""
       }
@@ -311,7 +331,7 @@ ${preferences(settings)}
 
 Research notes:
 ${notes}`,
-      { label: "Writing the stories", schema: Stories },
+      { label: "Writing the stories", model: settings.model, schema: Stories },
     ),
     ask(
       `You make the extras for "${settings.name}", a printed newspaper for one reader in ${
@@ -331,9 +351,29 @@ ${forecast || "Not available. Leave the weather tip empty."}
 
 Research notes:
 ${notes}`,
-      { label: "Writing the extras", schema: Extras },
+      { label: "Writing the extras", model: "sonnet", schema: Extras },
     ),
   ]);
-  const edition: Edition = { ...Stories.parse(JSON.parse(stories.text)), ...Extras.parse(JSON.parse(extras.text)) };
+  const written = Stories.parse(JSON.parse(stories.text));
+  const edition: Edition = { ...written, pages: withRoom(written.pages, settings), ...Extras.parse(JSON.parse(extras.text)) };
   return { edition, usd: stories.usd + extras.usd };
+}
+
+// The editor sometimes writes more stories than a section has room for, often an extra follow-up of an earlier story,
+// and the paper would cut them off. Keeps the most the section holds (without the illustration), in the editor's order.
+// Your Desk keeps all its updates.
+function withRoom(pages: Edition["pages"], settings: Settings) {
+  return pages.slice(0, settings.pages.length).map((page, i) => {
+    const slots = settings.pages[i].slots.flatMap((s, j) => (s ? [{ s, j }] : []));
+    const space = measure(settings.pages[i], i === 0, settings.paperSize);
+    return {
+      sections: page.sections.map((section, k) => {
+        const slot = slots[k];
+        if (!slot || slot.s.kind || isDesk(slot.s)) return section;
+        const most = mostStories(space[slot.j]!);
+        if (section.stories.length > most) log.warn(`${slot.s.title}: kept ${most} of its ${section.stories.length} stories, the most it has room for.`);
+        return { ...section, stories: section.stories.slice(0, most) };
+      }),
+    };
+  });
 }

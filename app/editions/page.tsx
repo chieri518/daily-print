@@ -10,7 +10,7 @@ import { fullDate } from "@/lib/today";
 // The reasons the app records when it gives up on a paper (sweep in lib/printing/schedule.ts), in readers' words.
 // Anything else in `error` is never shown: technical errors go to the logs.
 const GIVEN_UP: Record<string, string> = {
-  timeout: "It took over 30 minutes, so it was given up.",
+  timeout: "It took over 10 minutes, so it was given up.",
   lost: "It was never started: its scheduled job was lost.",
 };
 

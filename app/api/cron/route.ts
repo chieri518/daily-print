@@ -14,7 +14,14 @@ export async function GET(request: Request) {
   await sweep(); // first, so a lost paper doesn't stop its reader's next one being scheduled
   const { data: papers, error } = await admin().from("papers").select("user_id, settings");
   if (error) throw error;
-  for (const paper of papers) await scheduleNext(paper.user_id, settingsOrDefaults(paper.settings));
-  log.info({ scheduled: papers.length }, "Cron scheduled papers");
-  return Response.json({ scheduled: papers.length });
+  let failed = 0;
+  for (const paper of papers) {
+    // One reader's error (say, a bad time zone) mustn't stop everyone else's paper.
+    await scheduleNext(paper.user_id, settingsOrDefaults(paper.settings)).catch((error) => {
+      log.error({ userId: paper.user_id, err: error }, "Couldn't schedule a reader's paper");
+      failed++;
+    });
+  }
+  log.info({ scheduled: papers.length - failed, failed }, "Cron scheduled papers");
+  return Response.json({ scheduled: papers.length - failed, failed });
 }

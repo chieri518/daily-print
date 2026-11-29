@@ -10,13 +10,17 @@ import { log } from "../log.ts";
 // instead of the API. It is for personal testing only: anything deployed must use ANTHROPIC_API_KEY.
 export const useClaudeCode = process.env.USE_CLAUDE_CODE === "1";
 
-// Every call uses Haiku, the cheapest model. `alias` is the name Claude Code uses.
-// Prices in USD per million tokens, for prompts up to 100K tokens; web search is per request.
-const MODEL = { id: "claude-haiku-5-5", alias: "haiku", input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 };
+// The stories are written in the model the reader chose (Opus, Sonnet or Haiku); Sonnet does the rest.
+// `alias` is the name Claude Code uses. Prices in USD per million tokens; web search is per request.
+const MODELS = {
+  opus: { id: "claude-opus-5-5", alias: "opus", input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
+  sonnet: { id: "claude-sonnet-5-5", alias: "sonnet", input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
+  haiku: { id: "claude-haiku-5-5", alias: "haiku", input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 },
+};
 const SEARCH_PRICE = 0.01;
 
-// `label` names the call in the log.
-type Options = { label: string; search?: boolean; schema?: z.ZodType };
+// `label` names the call in the log. `searches` is the most web searches it may make (none when left out).
+type Options = { label: string; model: keyof typeof MODELS; searches?: number; schema?: z.ZodType };
 
 // Sends one prompt to Claude, with web search and/or a JSON output schema.
 // Returns the reply's text (JSON when a schema is given) and its cost in USD.
@@ -24,7 +28,8 @@ export function ask(prompt: string, options: Options) {
   return useClaudeCode ? askClaudeCode(prompt, options) : askApi(prompt, options);
 }
 
-async function askApi(prompt: string, { label, search, schema }: Options) {
+async function askApi(prompt: string, { label, model: name, searches: maxSearches, schema }: Options) {
+  const model = MODELS[name];
   const client = new Anthropic();
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: prompt }];
   let usd = 0;
@@ -32,9 +37,11 @@ async function askApi(prompt: string, { label, search, schema }: Options) {
     const started = Date.now();
     const message = await client.beta.messages
       .stream({
-        model: MODEL.id,
+        model: model.id,
         max_tokens: 32000,
-        tools: search ? [{ type: "web_search_20250305", name: "web_search", max_uses: 6 }] : undefined, // Haiku's search tool
+        // If Claude declines by mistake, retry on another model. Haiku has no model to fall back to.
+        ...(name !== "haiku" && { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" }),
+        tools: maxSearches ? [{ type: "web_search_20260209", name: "web_search", max_uses: maxSearches }] : undefined,
         output_config: { effort: "medium", format: schema && betaZodOutputFormat(schema) },
         messages,
       })
@@ -43,16 +50,16 @@ async function askApi(prompt: string, { label, search, schema }: Options) {
     const u = message.usage;
     const searches = u.server_tool_use?.web_search_requests ?? 0;
     const roundUsd =
-      (u.input_tokens * MODEL.input +
-        u.output_tokens * MODEL.output +
-        (u.cache_read_input_tokens ?? 0) * MODEL.cacheRead +
-        (u.cache_creation_input_tokens ?? 0) * MODEL.cacheWrite) /
+      (u.input_tokens * model.input +
+        u.output_tokens * model.output +
+        (u.cache_read_input_tokens ?? 0) * model.cacheRead +
+        (u.cache_creation_input_tokens ?? 0) * model.cacheWrite) /
         1e6 +
       searches * SEARCH_PRICE;
     usd += roundUsd;
 
     logCall(label, started, {
-      model: MODEL.id,
+      model: model.id,
       via: "api",
       turns: 1,
       searches,
@@ -72,14 +79,14 @@ async function askApi(prompt: string, { label, search, schema }: Options) {
   }
 }
 
-async function askClaudeCode(prompt: string, { label, search, schema }: Options) {
+async function askClaudeCode(prompt: string, { label, model, searches: maxSearches, schema }: Options) {
   const started = Date.now();
   const args = [
     "-p",
     "--output-format",
     "json",
     "--model",
-    MODEL.alias,
+    MODELS[model].alias,
     "--effort",
     "medium",
     "--no-session-persistence",
@@ -90,8 +97,9 @@ async function askClaudeCode(prompt: string, { label, search, schema }: Options)
     "--setting-sources",
     "project",
   ];
-  args.push("--tools", search ? "WebSearch,WebFetch" : "");
-  if (search) args.push("--allowedTools", "WebSearch,WebFetch");
+  // Claude Code has no limit on searches: the prompt asks for at most `searches`.
+  args.push("--tools", maxSearches ? "WebSearch,WebFetch" : "");
+  if (maxSearches) args.push("--allowedTools", "WebSearch,WebFetch");
   if (schema) args.push("--json-schema", JSON.stringify(z.toJSONSchema(schema, { target: "draft-07" })));
 
   // Without an API key in its environment, Claude Code uses your subscription login.
@@ -110,7 +118,7 @@ async function askClaudeCode(prompt: string, { label, search, schema }: Options)
     0,
   );
   logCall(label, started, {
-    model: MODEL.alias,
+    model: MODELS[model].alias,
     via: "claude-code",
     turns: result.num_turns,
     searches,
