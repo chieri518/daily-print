@@ -4,6 +4,7 @@ import { execFile } from "node:child_process";
 import { tmpdir } from "node:os";
 import { promisify } from "node:util";
 import { z } from "zod";
+import { log } from "../log.ts";
 
 // USE_CLAUDE_CODE=1 runs Claude through the Claude Code CLI on this machine, using your Claude subscription
 // instead of the API. It is for personal testing only: anything deployed must use ANTHROPIC_API_KEY.
@@ -32,6 +33,7 @@ async function askApi(prompt: string, { label, search, schema, fast }: Options) 
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: prompt }];
   let usd = 0;
   while (true) {
+    const started = Date.now();
     const message = await client.beta.messages
       .stream({
         model: model.id,
@@ -45,15 +47,26 @@ async function askApi(prompt: string, { label, search, schema, fast }: Options) 
       .finalMessage();
 
     const u = message.usage;
-    usd +=
+    const searches = u.server_tool_use?.web_search_requests ?? 0;
+    const roundUsd =
       (u.input_tokens * model.input +
         u.output_tokens * model.output +
         (u.cache_read_input_tokens ?? 0) * model.cacheRead +
         (u.cache_creation_input_tokens ?? 0) * model.cacheWrite) /
         1e6 +
-      (u.server_tool_use?.web_search_requests ?? 0) * SEARCH_PRICE;
+      searches * SEARCH_PRICE;
+    usd += roundUsd;
 
-    logCall(label, 1, u.server_tool_use?.web_search_requests, u.output_tokens);
+    logCall(label, started, {
+      model: model.id,
+      via: "api",
+      turns: 1,
+      searches,
+      inputTokens: u.input_tokens,
+      outputTokens: u.output_tokens,
+      usd: roundUsd,
+      stopReason: message.stop_reason,
+    });
     if (message.stop_reason === "refusal") throw new Error("Claude declined to write this edition.");
     if (message.stop_reason !== "pause_turn") {
       return { text: message.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join(""), usd };
@@ -64,13 +77,15 @@ async function askApi(prompt: string, { label, search, schema, fast }: Options) 
 }
 
 async function askClaudeCode(prompt: string, { label, search, schema, fast }: Options) {
+  const model = fast ? MODELS.sonnet : MODELS.opus;
+  const started = Date.now();
   const args = [
     "-p",
     prompt,
     "--output-format",
     "json",
     "--model",
-    (fast ? MODELS.sonnet : MODELS.opus).alias,
+    model.alias,
     "--effort",
     "medium",
     "--no-session-persistence",
@@ -93,12 +108,20 @@ async function askClaudeCode(prompt: string, { label, search, schema, fast }: Op
     (sum, m) => sum + (m.webSearchRequests ?? 0),
     0,
   );
-  logCall(label, result.num_turns, searches, result.usage.output_tokens);
+  logCall(label, started, {
+    model: model.alias,
+    via: "claude-code",
+    turns: result.num_turns,
+    searches,
+    inputTokens: result.usage.input_tokens,
+    outputTokens: result.usage.output_tokens,
+    usd: result.total_cost_usd,
+  });
   // total_cost_usd is what the run would cost on the API. Your subscription covers it.
   return { text: schema ? JSON.stringify(result.structured_output) : result.result, usd: result.total_cost_usd };
 }
 
-// One line per Claude call, to see where the time goes: more turns, searches and output take longer.
-function logCall(label: string, turns: number, searches = 0, outputTokens = 0) {
-  console.log(`  ${label}: ${turns} turns, ${searches} web searches, ${outputTokens} tokens written`);
+// One line per finished Claude call (per round, when it uses the API), to see where the time and money go.
+function logCall(label: string, started: number, fields: Record<string, unknown>) {
+  log.info({ call: label, ...fields, ms: Date.now() - started }, `Claude call: ${label}`);
 }

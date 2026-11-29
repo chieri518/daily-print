@@ -21,6 +21,7 @@
 
 ## Later
 
+- [ ] Send logs to a log service through OpenTelemetry, so they're kept on Vercel
 - [ ] Editions page: a front-page thumbnail for each edition
 - [ ] Turn failure reasons into plain words: they are the raw error messages for now (fine for the owner and testers)
 - [ ] Tell readers in Customize when automatic papers aren't available to them (not in `ALLOWED_EMAILS`)

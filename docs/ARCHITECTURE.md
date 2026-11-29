@@ -54,6 +54,7 @@ flowchart LR
 | **Printer API** | Answers the printer box: the paper to print, if any, and its report afterwards | [app/api/printer](../app/api/printer/), [lib/printing/printer.ts](../lib/printing/printer.ts) |
 | **Printer box** | A Mac or Raspberry Pi (or other Linux computer) that checks every 2 minutes, prints the paper through CUPS with the owner's printer settings, and reports back | [public/printer/](../public/printer/), [PRINTER_SETUP.md](PRINTER_SETUP.md) |
 | **Edition pipeline** | The work itself, shared by the workflow and `npm run paper`: research, writing, pictures, puzzles, layout, PDF | [lib/](../lib/) |
+| **Logs** | What the app did and where it failed, as one line per event | [lib/log.ts](../lib/log.ts) |
 | **Supabase** | Who you are (Auth), your settings (`papers`), each edition and its status (`editions`), your printer box's key (`printers`), your Google connection (`google_connections`), the stories you follow (`followed_stories`) and the PDFs (Storage) | [supabase/migrations/](../supabase/migrations/) |
 
 ## Making an edition
@@ -124,6 +125,18 @@ Readers set a **print time** in Customize. Their time zone comes from their brow
 6. **Sweeping up.** A workflow can be lost (for example, `next build` locally) or crash, leaving its paper **writing** or **scheduled** forever, which would also stop the reader's next paper being scheduled. `sweep` in [lib/printing/schedule.ts](../lib/printing/schedule.ts) marks **failed** any paper written for over 30 minutes, or still waiting after its print time. It runs in the daily scheduler (for everyone, before scheduling), each time a printer box checks in (for its reader) and before Generate. A paper made after this for the same edition is thrown away, since the workflow only saves editions that are still **writing**.
 
 **The printer key.** The box proves which reader it belongs to with a secret key, made with **Set up a printer box** in Customize. The key is shown once, inside a setup command to run on the Pi. The app keeps only a scrambled copy (a hash), so the key can't be read back from the database. The Pi saves the key in `/etc/daily-print.conf` and sends it with every request. Making a new key replaces the old one, which stops working.
+
+## Logs
+
+The app logs with [pino](https://getpino.io), from [lib/log.ts](../lib/log.ts): one JSON line per event.
+
+- **Where:** `logs/daily-print.log` (not committed), written as it happens, so a crash can't lose the last lines. On Vercel, standard output, which Vercel's runtime logs keep only briefly.
+- **Levels:** `debug` shows each step starting, `info` each step finishing and every action, `warn` refused requests and problems the paper works around (a missing picture, no forecast), `error` failures with the message and stack. `LOG_LEVEL` sets the lowest level shown: `debug` by default on your computer, `info` on Vercel.
+- **What's logged:** each workflow step of an edition with its time, each Claude call (model, turns, searches, tokens, cost, time), the server actions (Generate, Stop, settings, follow, Google disconnect, printer key), the API routes (scheduler, printer, Google and sign-in callbacks, PDF), the scheduler and sweep, and uncaught request errors (`onRequestError` in [instrumentation.ts](../instrumentation.ts), without the query string). Readers are logged by id, never by email. The keys `refresh_token`, `access_token`, `client_secret`, `key`, `token`, `authorization` and `cookie` are redacted, at the top level of a line and one level down.
+- **Following one edition:** every line logged inside a step carries its `editionId`, so `grep <editionId> logs/daily-print.log` shows that edition from start to finish.
+- **In the workflow:** a workflow body (`"use workflow"`) may only call steps. What it imports is bundled where Node isn't available, and the logger can't load there. Log inside the steps.
+
+`npm run paper` prints its own progress on screen and sends the details to the same file.
 
 ## Without the web app: `npm run paper`
 

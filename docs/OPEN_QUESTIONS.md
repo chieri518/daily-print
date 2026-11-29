@@ -29,6 +29,7 @@ Unknowns still to resolve. When one is answered, move the answer to [DECISIONS.m
 ## Technical
 
 - **Vercel:** do the PDF (Chromium) and its fonts work there, and does each step finish within the time limit? Check on the first deployed edition.
+- **Log service:** which one keeps the logs from Vercel (for example Axiom, Better Stack or Datadog), and how long do they need to be kept?
 - **Google pictures:** supported but untested; the model name needs checking.
 
 ## Google
