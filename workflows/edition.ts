@@ -33,7 +33,7 @@ export async function makeEdition(id: string, userId: string, settings: Settings
     await next("Writing the stories");
     const { edition, usd } = await writeStep(id, userId, settings, date, notes.notes, forecast, reader);
     await next("Drawing the pictures");
-    const images = await picturesStep(id, settings, edition);
+    const images = await picturesStep(id, userId, settings, edition);
     const yesterday = await yesterdayStep(id, userId);
     const names = await birthdaysStep(id, userId, day);
     const parts = { edition, forecast, images, yesterday, names };
@@ -172,9 +172,20 @@ async function writeStep(
   );
 }
 
-async function picturesStep(id: string, settings: Settings, edition: Edition) {
+// Pictures are optional: if the reader's image key can't be looked up, the paper has none (never the owner's key).
+async function picturesStep(id: string, userId: string, settings: Settings, edition: Edition) {
   "use step";
-  return step("Draw the pictures", () => drawPictures(settings, edition), { editionId: id });
+  return step(
+    "Draw the pictures",
+    async () => {
+      const payer = await payerFor(userId, "image").catch((error) => {
+        log.warn({ editionId: id, err: error?.message }, "The image key couldn't be read, so there are no pictures");
+        return null;
+      });
+      return drawPictures(settings, edition, payer);
+    },
+    { editionId: id },
+  );
 }
 
 // Assembles the paper, lays it out, and rewrites the stories of sections that don't fit (see lib/edition/revise.ts).

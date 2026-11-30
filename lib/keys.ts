@@ -9,7 +9,8 @@ export type Provider = "anthropic" | "openai" | "google";
 // Who pays for Claude. A reader always comes with their key: the Anthropic SDK falls back to the owner's
 // ANTHROPIC_API_KEY when it's given none.
 export type Payer = { who: "reader"; apiKey: string } | { who: "owner" };
-export type ImagePayer = { provider: "openai" | "google"; apiKey: string } | null; // null: no pictures
+// Who pays for pictures. `model` is set only for the owner's (IMAGE_MODEL); a reader's key uses its provider's default.
+export type ImagePayer = { provider: "openai" | "google"; apiKey: string; model?: string } | null; // null: no pictures
 
 // Why a paper failed, when it's about paying for it: the message of a FatalError, saved on the edition and told to the
 // reader on the Editions page.
@@ -83,6 +84,14 @@ export function whoPays(saved: string | null, allowed: boolean): Payer {
   throw new FatalError("not_allowed");
 }
 
+// The owner's image provider and key from the environment, or null: IMAGE_PROVIDER picks one, else whichever key is set.
+export function ownerImagePayer(): ImagePayer {
+  const { IMAGE_PROVIDER, IMAGE_MODEL, OPENAI_API_KEY, GEMINI_API_KEY } = process.env;
+  const provider = IMAGE_PROVIDER || (OPENAI_API_KEY ? "openai" : GEMINI_API_KEY && "google");
+  const apiKey = provider === "openai" ? OPENAI_API_KEY : provider === "google" ? GEMINI_API_KEY : undefined;
+  return apiKey ? { provider: provider as "openai" | "google", apiKey, model: IMAGE_MODEL || undefined } : null;
+}
+
 export async function payerFor(userId: string, kind: "anthropic"): Promise<Payer>;
 export async function payerFor(userId: string, kind: "image"): Promise<ImagePayer>;
 export async function payerFor(userId: string, kind: "anthropic" | "image"): Promise<Payer | ImagePayer> {
@@ -92,9 +101,5 @@ export async function payerFor(userId: string, kind: "anthropic" | "image"): Pro
   }
   const saved = await readerKey(userId, ["openai", "google"]);
   if (saved) return { provider: saved.provider as "openai" | "google", apiKey: saved.apiKey };
-  if (!(await ownerPays(userId))) return null;
-  const { IMAGE_PROVIDER, OPENAI_API_KEY, GEMINI_API_KEY } = process.env;
-  const provider = IMAGE_PROVIDER || (OPENAI_API_KEY ? "openai" : GEMINI_API_KEY && "google");
-  const apiKey = provider === "openai" ? OPENAI_API_KEY : provider === "google" ? GEMINI_API_KEY : undefined;
-  return apiKey ? { provider: provider as "openai" | "google", apiKey } : null;
+  return (await ownerPays(userId)) ? ownerImagePayer() : null;
 }

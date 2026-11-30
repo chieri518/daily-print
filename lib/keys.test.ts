@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 const SECRET = Buffer.alloc(32, 7).toString("base64");
 process.env.API_KEY_SECRET = SECRET;
-const { encryptKey, decryptKey, whoPays } = await import("./keys.ts");
+const { encryptKey, decryptKey, whoPays, ownerImagePayer } = await import("./keys.ts");
 const { canGenerate } = await import("./allowed.ts");
 
 test("round-trips a key", () => {
@@ -53,4 +53,21 @@ test("canGenerate: an own key or an allowed email", () => {
   assert.equal(canGenerate("a@b.c", false), false);
   process.env.ALLOWED_EMAILS = "a@b.c";
   assert.equal(canGenerate("A@B.C", false), true);
+});
+
+test("ownerImagePayer: IMAGE_PROVIDER, else whichever key is set; IMAGE_MODEL rides along", () => {
+  const env = (vars: Record<string, string>) => {
+    for (const k of ["IMAGE_PROVIDER", "IMAGE_MODEL", "OPENAI_API_KEY", "GEMINI_API_KEY"]) delete process.env[k];
+    Object.assign(process.env, vars);
+  };
+  env({});
+  assert.equal(ownerImagePayer(), null);
+  env({ GEMINI_API_KEY: "g" });
+  assert.deepEqual(ownerImagePayer(), { provider: "google", apiKey: "g", model: undefined });
+  env({ OPENAI_API_KEY: "o", GEMINI_API_KEY: "g", IMAGE_MODEL: "m" });
+  assert.deepEqual(ownerImagePayer(), { provider: "openai", apiKey: "o", model: "m" });
+  env({ OPENAI_API_KEY: "o", GEMINI_API_KEY: "g", IMAGE_PROVIDER: "google" });
+  assert.equal(ownerImagePayer()?.provider, "google");
+  env({ IMAGE_PROVIDER: "openai", GEMINI_API_KEY: "g" });
+  assert.equal(ownerImagePayer(), null, "no key for the chosen provider");
 });

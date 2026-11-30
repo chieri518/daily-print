@@ -5,7 +5,7 @@ import { useClaudeCode } from "../lib/edition/claude.ts";
 import { assemble, research, write } from "../lib/edition/editor.ts";
 import { fitStories } from "../lib/edition/revise.ts";
 import { drawPictures } from "../lib/extras/illustrate.ts";
-import type { Payer } from "../lib/keys.ts";
+import { ownerImagePayer, type Payer } from "../lib/keys.ts";
 import { log, step } from "../lib/log.ts";
 import { renderPdf } from "../lib/paper/render.ts";
 import { Settings } from "../lib/settings.ts";
@@ -35,7 +35,8 @@ const [forecast, notes] = await Promise.all([
 const { edition, usd } = await step("Writing the edition", () =>
   write(settings, date, notes.notes, forecast ? describeForecast(forecast) : "", reader, owner),
 );
-const images = await step("Drawing the pictures", () => drawPictures(settings, edition));
+const imagePayer = ownerImagePayer(); // the keys in .env
+const images = await step("Drawing the pictures", () => drawPictures(settings, edition, imagePayer));
 mkdirSync("editions", { recursive: true });
 
 // The most recent earlier edition, whose answers this paper prints.
@@ -61,8 +62,9 @@ save(paper, costUsd);
 const { pdf, overflowing } = await step("Printing the PDF", () => renderPdf(paper, layout));
 writeFileSync(`${file}.pdf`, pdf);
 
-if (!process.env.OPENAI_API_KEY && !process.env.GEMINI_API_KEY) {
+if (!imagePayer) {
   console.warn("No pictures: add OPENAI_API_KEY or GEMINI_API_KEY to .env to draw the illustration and comic.");
+  console.warn("Without them the paper has no comic.");
 }
 if (overflowing.length) console.warn(`Warning: text is cut off on page ${overflowing.join(", ")}.`);
 const minutes = Math.round((Date.now() - started) / 60000);
