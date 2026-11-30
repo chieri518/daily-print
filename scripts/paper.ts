@@ -5,6 +5,7 @@ import { useClaudeCode } from "../lib/edition/claude.ts";
 import { assemble, research, write } from "../lib/edition/editor.ts";
 import { fitStories } from "../lib/edition/revise.ts";
 import { drawPictures } from "../lib/extras/illustrate.ts";
+import type { Payer } from "../lib/keys.ts";
 import { log, step } from "../lib/log.ts";
 import { renderPdf } from "../lib/paper/render.ts";
 import { Settings } from "../lib/settings.ts";
@@ -26,12 +27,13 @@ const started = Date.now();
 // The paper remembers its reader only in the web app: this command writes as if for a new reader, so Your Desk, if the
 // paper has it, says how to follow a story.
 const reader = { followed: [], known: [], read: [] };
+const owner: Payer = { who: "owner" }; // there are no readers here: your own ANTHROPIC_API_KEY (or Claude Code) pays
 const [forecast, notes] = await Promise.all([
   step("Getting the forecast", () => getForecast(settings.location, settings.temperature)),
-  step("Researching the news", () => research(settings, date, reader)),
+  step("Researching the news", () => research(settings, date, reader, owner)),
 ]);
 const { edition, usd } = await step("Writing the edition", () =>
-  write(settings, date, notes.notes, forecast ? describeForecast(forecast) : "", reader),
+  write(settings, date, notes.notes, forecast ? describeForecast(forecast) : "", reader, owner),
 );
 const images = await step("Drawing the pictures", () => drawPictures(settings, edition));
 mkdirSync("editions", { recursive: true });
@@ -51,7 +53,7 @@ const save = (paper: unknown, costUsd: number) =>
 const layout = { settings, date, yesterday, pictures: images, fit: null };
 const written = assemble(edition, forecast, day, []);
 save(written, notes.usd + usd);
-const fitted = await step("Fitting the stories to the pages", () => fitStories(written, layout, notes.notes));
+const fitted = await step("Fitting the stories to the pages", () => fitStories(written, layout, notes.notes, null));
 const { paper } = fitted;
 const costUsd = notes.usd + usd + fitted.usd;
 save(paper, costUsd);

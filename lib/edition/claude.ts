@@ -3,11 +3,14 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { execFile } from "node:child_process";
 import { tmpdir } from "node:os";
 import { promisify } from "node:util";
+import { FatalError } from "workflow";
 import { z } from "zod";
+import type { Payer } from "../keys.ts";
 import { log } from "../log.ts";
 
 // USE_CLAUDE_CODE=1 runs Claude through the Claude Code CLI on this machine, using your Claude subscription
-// instead of the API. It is for personal testing only: anything deployed must use ANTHROPIC_API_KEY.
+// instead of the API. It is for personal testing only: anything deployed must use ANTHROPIC_API_KEY. It ignores readers'
+// own keys, so every paper runs on your subscription.
 export const useClaudeCode = process.env.USE_CLAUDE_CODE === "1";
 
 // The stories are written in the model the reader chose (Opus, Sonnet or Haiku); Sonnet does the rest.
@@ -20,7 +23,9 @@ const MODELS = {
 const SEARCH_PRICE = 0.01;
 
 // `label` names the call in the log. `searches` is the most web searches it may make (none when left out).
-type Options = { label: string; model: keyof typeof MODELS; searches?: number; schema?: z.ZodType };
+// `payer` is whose Anthropic key pays (see payerFor in lib/keys.ts). It's required, so no call can charge the owner by
+// leaving it out.
+type Options = { label: string; model: keyof typeof MODELS; searches?: number; schema?: z.ZodType; payer: Payer };
 
 // Sends one prompt to Claude, with web search and/or a JSON output schema.
 // Returns the reply's text (JSON when a schema is given) and its cost in USD.
@@ -28,9 +33,9 @@ export function ask(prompt: string, options: Options) {
   return useClaudeCode ? askClaudeCode(prompt, options) : askApi(prompt, options);
 }
 
-async function askApi(prompt: string, { label, model: name, searches: maxSearches, schema }: Options) {
+async function askApi(prompt: string, { label, model: name, searches: maxSearches, schema, payer }: Options) {
   const model = MODELS[name];
-  const client = new Anthropic();
+  const client = payer.who === "reader" ? new Anthropic({ apiKey: payer.apiKey }) : new Anthropic();
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: prompt }];
   let usd = 0;
   while (true) {
@@ -45,7 +50,8 @@ async function askApi(prompt: string, { label, model: name, searches: maxSearche
         output_config: { effort: "medium", format: schema && betaZodOutputFormat(schema) },
         messages,
       })
-      .finalMessage();
+      .finalMessage()
+      .catch((error) => Promise.reject(refused(error, payer) ? new FatalError("key_refused") : error));
 
     const u = message.usage;
     const searches = u.server_tool_use?.web_search_requests ?? 0;
@@ -58,7 +64,7 @@ async function askApi(prompt: string, { label, model: name, searches: maxSearche
       searches * SEARCH_PRICE;
     usd += roundUsd;
 
-    logCall(label, started, {
+    logCall(label, started, payer, {
       model: model.id,
       via: "api",
       turns: 1,
@@ -79,7 +85,7 @@ async function askApi(prompt: string, { label, model: name, searches: maxSearche
   }
 }
 
-async function askClaudeCode(prompt: string, { label, model, searches: maxSearches, schema }: Options) {
+async function askClaudeCode(prompt: string, { label, model, searches: maxSearches, schema, payer }: Options) {
   const started = Date.now();
   const args = [
     "-p",
@@ -117,7 +123,7 @@ async function askClaudeCode(prompt: string, { label, model, searches: maxSearch
     (sum, m) => sum + (m.webSearchRequests ?? 0),
     0,
   );
-  logCall(label, started, {
+  logCall(label, started, payer, {
     model: MODELS[model].alias,
     via: "claude-code",
     turns: result.num_turns,
@@ -132,8 +138,15 @@ async function askClaudeCode(prompt: string, { label, model, searches: maxSearch
   return { text: schema ? JSON.stringify(result.structured_output) : result.result, usd: result.total_cost_usd };
 }
 
+// A reader's key that Anthropic won't take (revoked, or without access). It fails the paper: retrying won't help, and
+// the owner's key never stands in for it. The owner's own key failing is an ordinary error.
+const refused = (error: unknown, payer: Payer) =>
+  payer.who === "reader" &&
+  (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError);
+
 // One line per finished Claude call (per round, when it uses the API), to see where the time and money go.
 // Cached tokens count: most of a long prompt is written to and read from the cache, not sent as input.
-function logCall(label: string, started: number, fields: Record<string, unknown>) {
-  log.info({ call: label, ...fields, ms: Date.now() - started }, `Claude call finished: ${label}`);
+// `payer` says whose key paid, never the key: a field named `key` would be redacted anyway.
+function logCall(label: string, started: number, payer: Payer, fields: Record<string, unknown>) {
+  log.info({ call: label, payer: payer.who, ...fields, ms: Date.now() - started }, `Claude call finished: ${label}`);
 }

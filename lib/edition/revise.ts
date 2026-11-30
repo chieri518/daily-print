@@ -4,6 +4,7 @@
 import { z } from "zod";
 import { ask } from "./claude.ts";
 import { mapStories, type Paper } from "./editor.ts";
+import { payerFor, type Payer } from "../keys.ts";
 import { characters, charactersIn, illustratedSpot, measure, pictureCharacters } from "./space.ts";
 import { log } from "../log.ts";
 import { measureLayout } from "../paper/render.ts";
@@ -21,13 +22,14 @@ const Revised = z.object({
 });
 
 // Lays the paper out and, if some sections don't fit, has the editor rewrite their stories. Returns the paper to print.
-// A failed rewrite prints the paper as written: the layout step still shrinks what's too long.
-export async function fitStories(paper: Paper, layout: Layout, notes: string) {
+// A failed rewrite prints the paper as written: the layout step still shrinks what's too long. So does one nobody can
+// pay for: the rest of the paper is already paid for. `userId` is the reader who pays; null is the owner (npm run paper).
+export async function fitStories(paper: Paper, layout: Layout, notes: string, userId: string | null) {
   const { fit } = await measureLayout(paper, layout);
   const off = misfits(paper, layout.settings, fit);
   if (!off.length) return { paper, usd: 0 };
   log.info({ sections: off }, `Rewriting to fit: ${off.map((m) => `${m.title} (${m.now} → ${m.target})`).join(", ")}`);
-  return revise(paper, layout.settings, notes, off).catch((error) => {
+  return revise(paper, layout.settings, notes, off, userId).catch((error) => {
     log.warn({ err: error }, "Rewriting to fit failed, so the stories print as written");
     return { paper, usd: 0 };
   });
@@ -65,7 +67,8 @@ function misfits(paper: Paper, settings: Settings, fit: Fit): Misfit[] {
 
 // Rewrites the misfits' stories to their targets, in the reader's writing model, keeping everything but their
 // paragraphs and pull quotes.
-async function revise(paper: Paper, settings: Settings, notes: string, off: Misfit[]) {
+async function revise(paper: Paper, settings: Settings, notes: string, off: Misfit[], userId: string | null) {
+  const payer: Payer = userId === null ? { who: "owner" } : await payerFor(userId, "anthropic");
   const stories = new Map(paper.pages.flatMap((p) => p.sections.flatMap((s) => s.stories)).map((s) => [s.id, s]));
   const say = (n: number) => n.toLocaleString("en-US");
   const sections = off.map(({ title, ids, now, target }) => {
@@ -91,7 +94,7 @@ ${sections.join("\n\n")}
 
 Research notes:
 ${notes}`,
-    { label: "Rewriting to fit", model: settings.model, schema: Revised },
+    { label: "Rewriting to fit", model: settings.model, schema: Revised, payer },
   );
   const allowed = new Set(off.flatMap((m) => m.ids));
   const revised = new Map(

@@ -6,8 +6,15 @@ import { canGenerate } from "./allowed.ts";
 import { admin } from "./supabase/admin.ts";
 
 export type Provider = "anthropic" | "openai" | "google";
-export type Payer = { who: "reader" | "owner"; apiKey?: string }; // for Claude
+// Who pays for Claude. A reader always comes with their key: the Anthropic SDK falls back to the owner's
+// ANTHROPIC_API_KEY when it's given none.
+export type Payer = { who: "reader"; apiKey: string } | { who: "owner" };
 export type ImagePayer = { provider: "openai" | "google"; apiKey: string } | null; // null: no pictures
+
+// Why a paper failed, when it's about paying for it: the message of a FatalError, saved on the edition and told to the
+// reader on the Editions page.
+export const REASONS = ["key_refused", "not_allowed"] as const;
+export const isReason = (message: unknown) => (REASONS as readonly unknown[]).includes(message);
 
 function secret() {
   const bytes = Buffer.from(process.env.API_KEY_SECRET ?? "", "base64");

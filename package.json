@@ -7,7 +7,7 @@
     "start": "next start",
     "paper": "tsx --env-file-if-exists=.env scripts/paper.ts",
     "check": "tsc",
-    "test": "tsx --test lib/*.test.ts"
+    "test": "tsx --test --experimental-test-module-mocks --disable-warning=ExperimentalWarning lib/*.test.ts"
   },
   "repository": {
     "type": "git",

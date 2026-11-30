@@ -8,11 +8,13 @@ import { PRINT_WINDOW_MS } from "@/lib/printing/printer";
 import { getReader, loadSettings } from "@/lib/supabase/server";
 import { fullDate } from "@/lib/today";
 
-// The reasons the app records when it gives up on a paper (sweep in lib/printing/schedule.ts), in readers' words.
-// Anything else in `error` is never shown: technical errors go to the logs.
+// The reasons the app records when it gives up on a paper (sweep in lib/printing/schedule.ts) or can't pay for one
+// (REASONS in lib/keys.ts), in readers' words. Anything else in `error` is never shown: technical errors go to the logs.
 const GIVEN_UP: Record<string, string> = {
   timeout: "It took over 10 minutes, so it was given up.",
   lost: "It was never started: its scheduled job was lost.",
+  key_refused: "Anthropic refused your API key. Check it in Customize, then try again.",
+  not_allowed: "Add your Anthropic API key in Customize to make papers.",
 };
 
 // What a reader sees when a paper fails: the recorded reason, or the stage it was at.

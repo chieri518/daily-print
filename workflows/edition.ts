@@ -4,6 +4,7 @@ import { recall, RECALL_DAYS, type Earlier } from "../lib/edition/recall.ts";
 import { fitStories } from "../lib/edition/revise.ts";
 import { birthdays } from "../lib/extras/google.ts";
 import { drawPictures } from "../lib/extras/illustrate.ts";
+import { isReason, payerFor } from "../lib/keys.ts";
 import { log, step } from "../lib/log.ts";
 import type { Layout } from "../lib/paper/newspaper.tsx";
 import type { Puzzles } from "../lib/extras/puzzles.ts";
@@ -27,17 +28,17 @@ export async function makeEdition(id: string, userId: string, settings: Settings
     const reader = await readerStep(id, userId);
     const [forecast, notes] = await Promise.all([
       forecastStep(id, settings.location, settings.temperature),
-      researchStep(id, settings, date, reader),
+      researchStep(id, userId, settings, date, reader),
     ]);
     await next("Writing the stories");
-    const { edition, usd } = await writeStep(id, settings, date, notes.notes, forecast, reader);
+    const { edition, usd } = await writeStep(id, userId, settings, date, notes.notes, forecast, reader);
     await next("Drawing the pictures");
     const images = await picturesStep(id, settings, edition);
     const yesterday = await yesterdayStep(id, userId);
     const names = await birthdaysStep(id, userId, day);
     const parts = { edition, forecast, images, yesterday, names };
     await next("Fitting the stories and printing");
-    const fitted = await fitStep(id, settings, date, parts, notes.notes);
+    const fitted = await fitStep(id, userId, settings, date, parts, notes.notes);
     await layoutStep(id, userId, settings, date, fitted.paper, parts, notes.usd + usd + fitted.usd);
   } catch (error) {
     // Errors from Supabase are plain objects, so String() alone would log "[object Object]".
@@ -142,14 +143,33 @@ async function readerStep(id: string, userId: string): Promise<Reader> {
   );
 }
 
-async function researchStep(id: string, settings: Settings, date: string, reader: Reader) {
+// The steps that call Claude look up who pays themselves, each time, so a key is never a step's input or output (the
+// workflow saves both), and a key removed during an edition isn't used by the steps after.
+async function researchStep(id: string, userId: string, settings: Settings, date: string, reader: Reader) {
   "use step";
-  return step("Research the news (Claude, one call per section)", () => research(settings, date, reader), { editionId: id });
+  return step(
+    "Research the news (Claude, one call per section)",
+    async () => research(settings, date, reader, await payerFor(userId, "anthropic")),
+    { editionId: id },
+  );
 }
 
-async function writeStep(id: string, settings: Settings, date: string, notes: string, forecast: Forecast | null, reader: Reader) {
+async function writeStep(
+  id: string,
+  userId: string,
+  settings: Settings,
+  date: string,
+  notes: string,
+  forecast: Forecast | null,
+  reader: Reader,
+) {
   "use step";
-  return step("Write the stories and extras (Claude)", () => write(settings, date, notes, forecast ? describeForecast(forecast) : "", reader), { editionId: id });
+  return step(
+    "Write the stories and extras (Claude)",
+    async () =>
+      write(settings, date, notes, forecast ? describeForecast(forecast) : "", reader, await payerFor(userId, "anthropic")),
+    { editionId: id },
+  );
 }
 
 async function picturesStep(id: string, settings: Settings, edition: Edition) {
@@ -158,10 +178,12 @@ async function picturesStep(id: string, settings: Settings, edition: Edition) {
 }
 
 // Assembles the paper, lays it out, and rewrites the stories of sections that don't fit (see lib/edition/revise.ts).
-async function fitStep(id: string, settings: Settings, date: string, parts: Parts, notes: string) {
+async function fitStep(id: string, userId: string, settings: Settings, date: string, parts: Parts, notes: string) {
   "use step";
   const paper = assemble(parts.edition, parts.forecast, id, parts.names);
-  return step("Fit the stories to the pages", () => fitStories(paper, layoutOf(settings, date, parts), notes), { editionId: id });
+  return step("Fit the stories to the pages", () => fitStories(paper, layoutOf(settings, date, parts), notes, userId), {
+    editionId: id,
+  });
 }
 
 // Claude and image calls cost money, so retry them only once.
@@ -254,11 +276,12 @@ async function upload(path: string, body: Uint8Array, contentType: string) {
   if (error) throw error;
 }
 
-// The technical error goes to the logs. The Editions page tells the reader which stage went wrong, from `stage`.
+// The technical error goes to the logs. The Editions page tells the reader which stage went wrong, from `stage`, or,
+// when the paper couldn't be paid for, why: only those reasons (see REASONS in lib/keys.ts) are saved in `error`.
 async function failStep(id: string, stage: string, message: string, stack?: string) {
   "use step";
   log.error({ editionId: id, stage, err: { message, stack } }, "Edition failed");
-  await save(id, { status: "failed" });
+  await save(id, { status: "failed", ...(isReason(message) && { error: message }) });
 }
 
 // Only finishes editions that are still being written, so one the reader stopped stays stopped.
