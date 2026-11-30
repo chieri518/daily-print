@@ -517,6 +517,7 @@ function SectionForm({ section, onSave }: { section: Section | null; onSave: (se
           value={sources}
           onChange={(e) => setSources(e.target.value)}
         />
+        <span className="muted">Only sites in your Sources list are searched.</span>
       </label>
       <button type="button" className="button" onClick={save} disabled={!title.trim() || (!!section && !changed)}>
         {section ? "Save changes" : "Add section"}

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { disconnectGoogle, saveSettings } from "../actions";
 import { PageBuilder } from "./page-builder";
 import { Printing } from "./printing";
+import { SourcesList } from "./sources";
 import {
   DEFAULT_CAST,
   fontsUrl,
@@ -49,6 +50,10 @@ export function Customizer({
     ? "Add a location in Paper & style."
     : !settings.comicCast.trim()
     ? "Describe your comic cast in Paper & style."
+    : !settings.sources.some((s) => s.on)
+    ? "Keep at least one source on."
+    : settings.sources.length > 64
+    ? "At most 64 sources."
     : null;
 
   // Warn before closing or reloading the page with unsaved changes.
@@ -211,6 +216,7 @@ export function Customizer({
             placeholder="Anything the editor should know: what you care about, what to skip, how you like stories told."
           />
         </label>
+        <SourcesList sources={settings.sources} onChange={(sources) => set({ sources })} />
       </div>
 
       <SaveBar problem={problem} unsaved={unsaved} savedOnce={savedOnce} />

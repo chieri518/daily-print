@@ -23,6 +23,7 @@ import {
   type Size,
 } from "../edition/space.ts";
 import { todayLine } from "../extras/weather.ts";
+import { safeUrl } from "../sources.ts";
 
 // The newspaper, one <section> per printed page. The same components draw it on the Paper page and for print
 // (render.ts prints them to a PDF), with the same stylesheet (css.ts, scoped to .paper), so the two always match.
@@ -298,7 +299,20 @@ function Article(props: { story: Story; lead?: boolean; figure: ReactNode; butto
             {n === 0 && quote && extra(`${s.id}:quote`, <blockquote className="pull-quote">{hyphenate(quote)}</blockquote>)}
           </Fragment>
         ))}
-        {s.sources.length > 0 && <p className="sources">Sources: {hyphenate(s.sources.map((src) => src.name).join(", "))}</p>}
+        {s.sources.length > 0 && (
+          <p className="sources">
+            Sources
+            {s.sources.map((src, n) => {
+              const href = safeUrl(src.url);
+              return (
+                <Fragment key={n}>
+                  {" • "}
+                  {href ? <a href={href} target="_blank" rel="noopener noreferrer">{src.name}</a> : src.name}
+                </Fragment>
+              );
+            })}
+          </p>
+        )}
       </div>
       {s.timeline?.length >= 3 &&
         extra(`${s.id}:timeline`, <StoryTimeline timeline={s.timeline} whyItMatters={s.whyItMatters} />)}
