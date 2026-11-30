@@ -9,15 +9,16 @@ import type { Edition } from "../edition/editor.ts";
 import { comicShape, type Settings } from "../settings.ts";
 import { illustratedSpot, measure } from "../edition/space.ts";
 
-// Draws the pictures this paper needs, at the same time: the illustration if the editor chose a story for it,
-// and the comic if the paper has a Comic Strip section.
-export async function drawPictures(settings: Settings, edition: Edition) {
+// The illustration, if the editor chose a story for it. It's drawn once the stories are written.
+export async function drawIllustration(settings: Settings, { scene }: Edition["illustration"]) {
+  return scene && illustratedSpot(settings) >= 0 ? illustrate(scene) : null;
+}
+
+// The comic, if the paper has a Comic Strip section. It needs only the extras, so it's drawn while the stories are
+// still being written.
+export async function drawComic(settings: Settings, { panels }: Edition["comic"]) {
   const shape = comicSpot(settings);
-  const [illustration, comic] = await Promise.all([
-    edition.illustration.scene && illustratedSpot(settings) >= 0 ? illustrate(edition.illustration.scene) : null,
-    shape ? drawComic(settings.comicCast, edition.comic.panels, shape) : null,
-  ]);
-  return { illustration, comic };
+  return shape ? drawPanels(settings.comicCast, panels, shape) : null;
 }
 
 // The comic's shape in its spot, or null if the paper has no comic.
@@ -47,7 +48,7 @@ function illustrate(scene: string) {
 
 // Four panels, arranged for the comic's spot. The cast is described the same way every day, so it looks alike from day
 // to day.
-function drawComic(cast: string, panels: Edition["comic"]["panels"], shape: keyof typeof PANELS) {
+function drawPanels(cast: string, panels: Edition["comic"]["panels"], shape: keyof typeof PANELS) {
   const described = panels.map(
     (p, i) =>
       `Panel ${i + 1}: ${p.scene}${

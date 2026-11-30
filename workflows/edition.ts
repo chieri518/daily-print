@@ -3,7 +3,7 @@ import { assemble, research, writeExtras, writeStories, type Edition, type Paper
 import { recall, RECALL_DAYS, type Earlier } from "../lib/edition/recall.ts";
 import { fitStories } from "../lib/edition/revise.ts";
 import { birthdays } from "../lib/extras/google.ts";
-import { drawPictures } from "../lib/extras/illustrate.ts";
+import { drawComic, drawIllustration } from "../lib/extras/illustrate.ts";
 import { log, step } from "../lib/log.ts";
 import type { Layout } from "../lib/paper/newspaper.tsx";
 import type { Puzzles } from "../lib/extras/puzzles.ts";
@@ -33,17 +33,29 @@ export async function makeEdition(id: string, userId: string, settings: Settings
       birthdaysStep(id, userId, day),
     ]);
     await next("Writing the stories");
-    const [stories, extras] = await Promise.all([
-      storiesStep(id, settings, date, notes.notes, reader),
-      extrasStep(id, settings, date, notes.notes, forecast),
+    // The comic needs only the extras, so it's drawn while the stories are written and fitted. It starts during this
+    // stage, so the extras check for Stop again first; the stories wait for that check, so it never saves its stage
+    // after the next one. The comic doesn't change how the stories fit (its spot has a fixed size); the illustration
+    // does, a little, so the fit waits for it (see docs/superpowers/specs/2026-11-30-faster-editions-design.md).
+    const extras = extrasStep(id, settings, date, notes.notes, forecast).then(async (more) => {
+      await stageStep(id, "Writing the stories");
+      return more;
+    });
+    const [written, comic] = await Promise.all([
+      (async () => {
+        const [stories, more] = await Promise.all([storiesStep(id, settings, date, notes.notes, reader), extras]);
+        const edition: Edition = { ...stories.stories, ...more.extras };
+        await next("Drawing the pictures");
+        const illustration = await illustrationStep(id, settings, edition.illustration);
+        const parts = { edition, forecast, images: { illustration, comic: null }, yesterday, names };
+        await next("Fitting the stories and printing");
+        const fitted = await fitStep(id, settings, date, parts, notes.notes);
+        return { parts, paper: fitted.paper, usd: stories.usd + more.usd + fitted.usd };
+      })(),
+      extras.then((more) => comicStep(id, settings, more.extras.comic)),
     ]);
-    const edition: Edition = { ...stories.stories, ...extras.extras };
-    await next("Drawing the pictures");
-    const images = await picturesStep(id, settings, edition);
-    const parts = { edition, forecast, images, yesterday, names };
-    await next("Fitting the stories and printing");
-    const fitted = await fitStep(id, settings, date, parts, notes.notes);
-    await layoutStep(id, userId, settings, date, fitted.paper, parts, notes.usd + stories.usd + extras.usd + fitted.usd);
+    const { parts, paper, usd } = written;
+    await layoutStep(id, userId, settings, date, paper, { ...parts, images: { ...parts.images, comic } }, notes.usd + usd);
   } catch (error) {
     // Errors from Supabase are plain objects, so String() alone would log "[object Object]".
     await failStep(id, stage, (error as { message?: string })?.message ?? String(error), (error as Error)?.stack);
@@ -163,9 +175,14 @@ async function extrasStep(id: string, settings: Settings, date: string, notes: s
   return step("Write the extras (Claude)", () => writeExtras(settings, date, notes, described), { editionId: id });
 }
 
-async function picturesStep(id: string, settings: Settings, edition: Edition) {
+async function illustrationStep(id: string, settings: Settings, illustration: Edition["illustration"]) {
   "use step";
-  return step("Draw the pictures", () => drawPictures(settings, edition), { editionId: id });
+  return step("Draw the illustration", () => drawIllustration(settings, illustration), { editionId: id });
+}
+
+async function comicStep(id: string, settings: Settings, comic: Edition["comic"]) {
+  "use step";
+  return step("Draw the comic", () => drawComic(settings, comic), { editionId: id });
 }
 
 // Assembles the paper, lays it out, and rewrites the stories of sections that don't fit (see lib/edition/revise.ts).
@@ -179,7 +196,8 @@ async function fitStep(id: string, settings: Settings, date: string, parts: Part
 researchStep.maxRetries = 1;
 storiesStep.maxRetries = 1;
 extrasStep.maxRetries = 1;
-picturesStep.maxRetries = 1;
+illustrationStep.maxRetries = 1;
+comicStep.maxRetries = 1;
 fitStep.maxRetries = 1;
 
 // The puzzles from the reader's previous edition, whose answers this paper prints.

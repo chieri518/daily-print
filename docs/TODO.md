@@ -12,6 +12,11 @@
 4. [ ] Watch the first few mornings
    - [ ] Repeats: does a story from an earlier paper come back only with real news, shorter, with `continues` set? Is anything important missing?
 
+## Speed
+
+- [ ] **Time one edition before and after the faster-editions change** (owner-approved, on the API): one edition on `main` and one on this branch, with the same settings, comparing each step's "finished in" line and the whole edition's time in the log. Expected: a few seconds now, ~10 to 30 seconds once the illustration is a fetched photo (see [the design](superpowers/specs/2026-11-30-faster-editions-design.md))
+- [ ] **Measure research's slowest sections** from the logs of a week of editions: each "Research: <section>" call's `ms`, `turns` and `stopReason` (`pause_turn`). Is one section (Your Desk with 4 or 5 followed stories?) always last, and how often does a section pause or retry? Only then consider anything for it
+
 ## Quality
 
 - [ ] Check the character estimates in `lib/edition/space.ts` against new editions (measured by drawing every layout with stories of typical length; see DECISIONS), using the empty space saved in each edition's fit (under the stories, before fillers, since 2026-11-28), and the puzzle heights
