@@ -171,7 +171,7 @@
 **Fetch rules (from the spec):**
 - `redirect: "manual"`, at most 3 hops, `fetchable` re-checked on every `Location`.
 - `AbortSignal.timeout(5000)`.
-- Read at most 2 MB of HTML or 5 MB of image, by streaming and counting.
+- Read at most 2 MB of HTML or 3 MB of image, by streaming and counting.
 - The image's `content-type` must start with `image/`.
 - `User-Agent: DailyPrint`.
 

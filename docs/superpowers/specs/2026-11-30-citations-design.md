@@ -111,11 +111,11 @@ The owner asked for this: news gets a real photo from one of its sources, and we
 
 - The editor still picks **one story** in the front page's illustrated spot for the picture, with the same "never with violence, death, injury, war, disasters, crime or grief" rule, and still writes that story shorter by `pictureCharacters`.
   - `Stories.illustration` keeps `headline` and drops `scene`.
-  - Older editions that still have a `scene` render as before.
+  - Older editions with a drawn illustration still show it, without a caption. Older editions with a `scene` but no drawing now show no figure (the "Illustration: …" placeholder is removed).
 - A new `lib/extras/photo.ts`, `photoFor(story, enabled)`, tries the story's **cleaned** sources in order:
   1. Fetch the article page: `https:` only, on an enabled domain (already true after `cleanSources`), a 5-second timeout, at most 2 MB read, and an honest `User-Agent: DailyPrint`.
   2. Read `<meta property="og:image">`, falling back to `twitter:image`, and resolve it against the page URL.
-  3. Fetch the image: `https:` only, never an IP-literal or `localhost` host, a 5-second timeout, `content-type: image/*`, at most 5 MB.
+  3. Fetch the image: `https:` only, never an IP-literal or `localhost` host, a 5-second timeout, a type every browser draws (`image/jpeg`, `png`, `webp`, `gif` or `avif`), at most 3 MB.
   4. Return `{ dataUrl, credit: source.name }`, or try the next source.
 - **Fetching safety, because model output decides the URLs (SSRF):**
   - Only `https:`, never IP literals or single-label hosts. The page must be on an enabled domain.

@@ -75,6 +75,7 @@ export default async function Paper({ searchParams }: { searchParams: Promise<{ 
   const pictures = {
     illustration: (await sign(layout.pictures.illustration)) ?? null,
     comic: (await sign(layout.pictures.comic)) ?? null,
+    photoCredit: layout.pictures.photoCredit,
   };
   const known = new Set(await knownWordsFor(reader.supabase, reader.id));
 

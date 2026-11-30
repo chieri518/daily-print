@@ -55,7 +55,9 @@ export type Layout = {
   settings: Settings;
   date: string; // as printed on the masthead
   yesterday: Puzzles | null; // the puzzles whose answers this paper prints
-  pictures: { illustration: string | null; comic: string | null }; // where to load them from (null: not drawn)
+  // Where to load the pictures from (null: none), and who the front-page photo is from. Older editions have a drawn
+  // illustration and no credit.
+  pictures: { illustration: string | null; comic: string | null; photoCredit?: string };
   fit: Fit | null; // null until it has been measured
 };
 
@@ -161,20 +163,17 @@ function Spots(props: {
   const space = measure(page, i === 0, settings.paperSize);
   const stories = paper.pages[i]?.sections ?? [];
 
-  // The illustration goes with the story the editor chose for it, or nowhere if it chose none.
-  const { headline, scene } = paper.illustration;
-  const illustration = pictures.illustration ? (
-    <figure className="illustration">
-      <img src={pictures.illustration} alt="" />
-    </figure>
-  ) : (
-    <figure className="illustration empty">
-      <figcaption>Illustration: {scene}</figcaption>
-    </figure>
-  );
+  // The photo goes with the story the editor chose for it, or nowhere if it chose none or none was found.
+  const { headline } = paper.illustration;
+  const { illustration: photo, photoCredit: credit } = pictures;
   const illustrated = illustratedSpot(settings);
   const figureFor = (s: Story, slot: number) =>
-    scene && i === 0 && slot === illustrated && s.headline === headline ? illustration : null;
+    photo && headline && i === 0 && slot === illustrated && s.headline === headline ? (
+      <figure className="illustration photo">
+        <img src={photo} alt="" />
+        {credit && <figcaption>Photo: {credit}</figcaption>}
+      </figure>
+    ) : null;
 
   const features: Record<Feature, (size: Size) => ReactNode> = {
     weather: () => <Weather forecast={paper.forecast} tip={paper.weatherTip} />,

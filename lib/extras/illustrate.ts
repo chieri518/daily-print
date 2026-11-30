@@ -1,23 +1,17 @@
-// Draws the front-page illustration and the comic strip with an image model. Uses OpenAI or Google, whichever has a key in
-// the environment (IMAGE_PROVIDER=openai or google picks one when both do). IMAGE_MODEL overrides the default model.
-// The illustration prints 3:1 (OpenAI draws it that shape; Google's widest is 21:9, trimmed slightly to fit). The comic
-// takes the shape that suits its spot: a 3:1 strip, four panels stacked 1:2, or 2 × 2 (see comicShape).
-// They return null without a key or if drawing fails, so the paper still prints.
+// Draws the comic strip with an image model. Uses OpenAI or Google, whichever has a key in the environment
+// (IMAGE_PROVIDER=openai or google picks one when both do). IMAGE_MODEL overrides the default model.
+// The comic takes the shape that suits its spot: a 3:1 strip, four panels stacked 1:2, or 2 × 2 (see comicShape).
+// It's null without a key or if drawing fails, so the paper still prints. The front-page picture is a photo (photo.ts).
 
 import { log } from "../log.ts";
 import type { Edition } from "../edition/editor.ts";
 import { comicShape, type Settings } from "../settings.ts";
-import { illustratedSpot, measure } from "../edition/space.ts";
+import { measure } from "../edition/space.ts";
 
-// Draws the pictures this paper needs, at the same time: the illustration if the editor chose a story for it,
-// and the comic if the paper has a Comic Strip section.
+// Draws the comic, if the paper has a Comic Strip section.
 export async function drawPictures(settings: Settings, edition: Edition) {
   const shape = comicSpot(settings);
-  const [illustration, comic] = await Promise.all([
-    edition.illustration.scene && illustratedSpot(settings) >= 0 ? illustrate(edition.illustration.scene) : null,
-    shape ? drawComic(settings.comicCast, edition.comic.panels, shape) : null,
-  ]);
-  return { illustration, comic };
+  return { comic: shape ? await drawComic(settings.comicCast, edition.comic.panels, shape) : null };
 }
 
 // The comic's shape in its spot, or null if the paper has no comic.
@@ -35,15 +29,6 @@ const PANELS = {
   tall: { layout: "stacked top to bottom in one column", shape: "tall" },
   square: { layout: "in a 2 × 2 grid", shape: "square" },
 } as const;
-
-// The illustration's house style, the same every day.
-const STYLE =
-  "Black-and-white pen-and-ink newspaper illustration with fine cross-hatching, on a plain white background. " +
-  "Wide, panoramic composition with the subject in the middle. No color, no gray wash, no text or lettering.";
-
-function illustrate(scene: string) {
-  return draw(`${STYLE}\n\nScene: ${scene}`, "wide");
-}
 
 // Four panels, arranged for the comic's spot. The cast is described the same way every day, so it looks alike from day
 // to day.

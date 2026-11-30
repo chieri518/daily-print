@@ -13,8 +13,11 @@ export function normalizeDomain(input: string) {
     .replace(/^[a-z][a-z0-9+.-]*:\/\//, "")
     .replace(/[/?#:].*$/, "")
     .replace(/^www\./, "");
-  return HOSTNAME.test(domain) ? domain : null;
+  return isHostname(domain) ? domain : null;
 }
+
+// A public hostname: dotted, letters in the last part, so never an IP address or "localhost".
+export const isHostname = (host: string) => HOSTNAME.test(host);
 
 // The URL if it's http(s), else null. Story sources are model output, so only this may reach an href.
 export function safeUrl(url: string) {
@@ -68,14 +71,17 @@ export const CATALOG: Source[] = outlets.map(([name, domain]) => ({ name, domain
 
 export const enabledDomains = (list: Source[]) => list.filter((s) => s.on).map((s) => s.domain);
 
+// The enabled source a hostname belongs to, on its domain or a subdomain of it.
+export const outletFor = (host: string, list: Source[]) =>
+  list.find((s) => s.on && (host === s.domain || host.endsWith(`.${s.domain}`)));
+
 // A story's sources limited to safe URLs on the reader's enabled sites, named as in the list, one per outlet.
 export function cleanSources(sources: { name: string; url: string }[], list: Source[]) {
   const clean: { name: string; url: string }[] = [];
   for (const { url } of sources) {
     const safe = safeUrl(url);
     if (!safe) continue;
-    const host = new URL(safe).hostname;
-    const outlet = list.find((s) => s.on && (host === s.domain || host.endsWith(`.${s.domain}`)));
+    const outlet = outletFor(new URL(safe).hostname, list);
     if (outlet && !clean.some((c) => c.name === outlet.name)) clean.push({ name: outlet.name, url: safe });
   }
   return clean;

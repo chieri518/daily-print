@@ -13,10 +13,9 @@ footer { display: flex; justify-content: space-between; border-top: 1px solid #0
 .masthead { text-align: center; border-bottom: 3px double #000; margin-bottom: 1em; }
 .masthead h1 { font-family: var(--masthead), serif; font-size: 5em; font-weight: normal; line-height: 1.15; }
 .masthead .meta { display: flex; justify-content: space-between; border-top: 1px solid #000; padding: 3pt 0; font-size: 0.8em; text-transform: uppercase; letter-spacing: 0.05em; }
-.illustration { aspect-ratio: 3 / 1; margin-bottom: 0.7em; }
-.illustration img { width: 100%; height: 100%; object-fit: cover; filter: grayscale(1) contrast(1.1); }
-.illustration.empty { display: flex; align-items: flex-end; border: 1px dashed #000; padding: 0.5em; }
-.illustration figcaption { font-size: 0.8em; font-style: italic; }
+.illustration { margin-bottom: 0.7em; }
+.illustration.photo img { display: block; width: 100%; aspect-ratio: 3 / 1; object-fit: cover; filter: grayscale(1); }
+.illustration figcaption { font-size: 0.7em; text-align: right; margin-top: 0.2em; }
 
 /* Spots: each page is its layout's grid of 6 tracks (see LAYOUTS in lib/settings.ts), one section per spot */
 .spots { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1em 1.5em; }

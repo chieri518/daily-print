@@ -53,14 +53,13 @@ const Story = z.object({
     .describe("The id of a story the reader already read that this one continues, exactly as listed. Empty otherwise"),
 });
 
-// What the editor writes: the stories, and the picture that goes with one of them.
+// What the editor writes: the stories, and which one gets the front page's photo (from its sources).
 const Stories = z.object({
   illustration: z
     .object({
       headline: z.string().describe("The headline of the story it goes with, exactly as you wrote it. Empty for none"),
-      scene: z.string().describe("What the black-and-white illustration shows. Empty for none"),
     })
-    .describe("A picture for one light or neutral story, or none; see the rules"),
+    .describe("A photo from the story's sources, for one light or neutral story, or none; see the rules"),
   pages: z
     .array(z.object({ sections: z.array(z.object({ stories: z.array(Story) })) }))
     .describe("Every page and section from the plan, in the same order"),
@@ -222,16 +221,16 @@ function pagePlan(settings: Settings) {
     .join("\n");
 }
 
-// Where the illustration may go, and what it may never show.
+// Where the photo may go, and what it may never go with.
 function pictureRule(settings: Settings) {
   const spot = illustratedSpot(settings);
-  if (spot < 0) return "- This paper has no illustration: leave it empty.";
+  if (spot < 0) return "- This paper has no photo: leave the illustration empty.";
   const size = measure(settings.pages[0], true, settings.paperSize)[spot]!;
-  return `- The illustration goes with one light or neutral story in the front page's ${
+  return `- The illustration is a photo from the story's sources. It goes with one light or neutral news story in the front page's ${
     settings.pages[0].slots[spot]!.title
   } section, never with violence, death, injury, war, disasters, crime or grief. It takes the place of about ${say(
     pictureCharacters(size.width),
-  )} characters: if you add it, write that section's main story that much shorter. If no story there suits, leave it empty.`;
+  )} characters: if you choose a story for it, write that section's main story that much shorter. If no story there suits, leave it empty.`;
 }
 
 // What the reader asked for beyond the page plan, for both steps.
@@ -363,7 +362,7 @@ ${notes}`,
 }
 
 // The editor sometimes writes more stories than a section has room for, often an extra follow-up of an earlier story,
-// and the paper would cut them off. Keeps the most the section holds (without the illustration), in the editor's order.
+// and the paper would cut them off. Keeps the most the section holds (without the photo), in the editor's order.
 // Your Desk keeps all its updates.
 function withRoom(pages: Edition["pages"], settings: Settings) {
   return pages.slice(0, settings.pages.length).map((page, i) => {

@@ -3,7 +3,7 @@ import { assemble, research, write, type Edition, type Paper, type Reader } from
 import { recall, RECALL_DAYS, type Earlier } from "../lib/edition/recall.ts";
 import { fitStories } from "../lib/edition/revise.ts";
 import { birthdays } from "../lib/extras/google.ts";
-import { drawPictures } from "../lib/extras/illustrate.ts";
+import { getPictures } from "../lib/extras/photo.ts";
 import { log, step } from "../lib/log.ts";
 import type { Layout } from "../lib/paper/newspaper.tsx";
 import type { Puzzles } from "../lib/extras/puzzles.ts";
@@ -31,7 +31,7 @@ export async function makeEdition(id: string, userId: string, settings: Settings
     ]);
     await next("Writing the stories");
     const { edition, usd } = await writeStep(id, settings, date, notes.notes, forecast, reader);
-    await next("Drawing the pictures");
+    await next("Getting the pictures");
     const images = await picturesStep(id, settings, edition);
     const yesterday = await yesterdayStep(id, userId);
     const names = await birthdaysStep(id, userId, day);
@@ -154,7 +154,7 @@ async function writeStep(id: string, settings: Settings, date: string, notes: st
 
 async function picturesStep(id: string, settings: Settings, edition: Edition) {
   "use step";
-  return step("Draw the pictures", () => drawPictures(settings, edition), { editionId: id });
+  return step("Find the photo and draw the comic", () => getPictures(settings, edition), { editionId: id });
 }
 
 // Assembles the paper, lays it out, and rewrites the stories of sections that don't fit (see lib/edition/revise.ts).
@@ -201,7 +201,7 @@ async function birthdaysStep(id: string, userId: string, day: string) {
 type Parts = {
   edition: Edition;
   forecast: Forecast | null;
-  images: { illustration: string | null; comic: string | null };
+  images: Layout["pictures"];
   yesterday: Puzzles | null;
   names: string[]; // today's birthdays
 };
@@ -227,6 +227,7 @@ async function layoutStep(
   const pictures = {
     illustration: await uploadPicture(`${userId}/${id}-illustration`, parts.images.illustration),
     comic: await uploadPicture(`${userId}/${id}-comic`, parts.images.comic),
+    photoCredit: parts.images.photoCredit,
   };
   await save(id, { status: "ready", content: paper, layout: { ...layout, pictures, fit }, cost_usd: costUsd });
   logger.info({ costUsd, pages: overflowing }, "Edition ready");
@@ -241,7 +242,7 @@ const layoutOf = (settings: Settings, date: string, parts: Parts): Layout => ({
   fit: null,
 });
 
-// Saves a picture drawn as a data URL, and returns its path in storage.
+// Saves a picture (a data URL), and returns its path in storage.
 async function uploadPicture(path: string, dataUrl: string | null) {
   const [, type, base64] = dataUrl?.match(/^data:(.+);base64,(.*)$/) ?? [];
   if (!type || !base64) return null;
