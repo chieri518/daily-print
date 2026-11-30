@@ -2,9 +2,9 @@
 // Output goes to editions/YYYY-MM-DD.pdf (+ .json with the text, puzzles and cost).
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { useClaudeCode } from "../lib/edition/claude.ts";
-import { assemble, research, write } from "../lib/edition/editor.ts";
+import { assemble, research, writeExtras, writeStories } from "../lib/edition/editor.ts";
 import { fitStories } from "../lib/edition/revise.ts";
-import { drawPictures } from "../lib/extras/illustrate.ts";
+import { drawComic, drawIllustration } from "../lib/extras/illustrate.ts";
 import { log, step } from "../lib/log.ts";
 import { renderPdf } from "../lib/paper/render.ts";
 import { Settings } from "../lib/settings.ts";
@@ -30,10 +30,19 @@ const [forecast, notes] = await Promise.all([
   step("Getting the forecast", () => getForecast(settings.location, settings.temperature)),
   step("Researching the news", () => research(settings, date, reader)),
 ]);
-const { edition, usd } = await step("Writing the edition", () =>
-  write(settings, date, notes.notes, forecast ? describeForecast(forecast) : "", reader),
+// As in the workflow, the comic is drawn as soon as the extras are written, while the stories are written and fitted.
+const extras = step("Writing the extras", () =>
+  writeExtras(settings, date, notes.notes, forecast ? describeForecast(forecast) : ""),
 );
-const images = await step("Drawing the pictures", () => drawPictures(settings, edition));
+const comic = extras.then((more) => step("Drawing the comic", () => drawComic(settings, more.extras.comic)));
+comic.catch(() => {}); // a failure is thrown where the comic is awaited, below
+const [stories, more] = await Promise.all([
+  step("Writing the stories", () => writeStories(settings, date, notes.notes, reader)),
+  extras,
+]);
+const edition = { ...stories.stories, ...more.extras };
+const usd = stories.usd + more.usd;
+const illustration = await step("Drawing the illustration", () => drawIllustration(settings, edition.illustration));
 mkdirSync("editions", { recursive: true });
 
 // The most recent earlier edition, whose answers this paper prints.
@@ -48,7 +57,7 @@ const save = (paper: unknown, costUsd: number) =>
   writeFileSync(`${file}.json`, JSON.stringify({ date, costUsd, paper }, null, 2));
 
 // Birthdays need a Google Calendar connected in the web app, so this command prints without them.
-const layout = { settings, date, yesterday, pictures: images, fit: null };
+const layout = { settings, date, yesterday, pictures: { illustration, comic: null }, fit: null };
 const written = assemble(edition, forecast, day, []);
 save(written, notes.usd + usd);
 const fitted = await step("Fitting the stories to the pages", () => fitStories(written, layout, notes.notes));
@@ -56,7 +65,8 @@ const { paper } = fitted;
 const costUsd = notes.usd + usd + fitted.usd;
 save(paper, costUsd);
 
-const { pdf, overflowing } = await step("Printing the PDF", () => renderPdf(paper, layout));
+const pictures = { illustration, comic: await comic };
+const { pdf, overflowing } = await step("Printing the PDF", () => renderPdf(paper, { ...layout, pictures }));
 writeFileSync(`${file}.pdf`, pdf);
 
 if (!process.env.OPENAI_API_KEY && !process.env.GEMINI_API_KEY) {
