@@ -12,6 +12,7 @@ import { newPrinterKey } from "@/lib/printing/printer";
 import { scheduleNext, sweep } from "@/lib/printing/schedule";
 import { admin } from "@/lib/supabase/admin";
 import { canGenerate } from "@/lib/allowed";
+import { hasOwnKey } from "@/lib/keys";
 import { createClient, getReader, loadSettings } from "@/lib/supabase/server";
 import { today } from "@/lib/today";
 import { makeEdition } from "@/workflows/edition";
@@ -53,7 +54,7 @@ export async function saveSettings(json: string) {
 // Starts today's edition in the reader's time zone. It is written in the background and appears in the archive when ready.
 export async function generate(form: FormData) {
   const reader = await requireReader();
-  if (!canGenerate(reader.email)) {
+  if (!canGenerate(reader.email, await hasOwnKey(reader.id))) {
     log.warn({ userId: reader.id }, "Generate refused: account not allowed");
     throw new Error("Your account isn't allowed to generate editions yet.");
   }

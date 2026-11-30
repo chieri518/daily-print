@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { GenerateButton, RefreshWhileWriting } from "../client";
 import { stopEdition } from "../actions";
 import { canGenerate } from "@/lib/allowed";
+import { hasOwnKey } from "@/lib/keys";
 import { PRINT_WINDOW_MS } from "@/lib/printing/printer";
 import { getReader, loadSettings } from "@/lib/supabase/server";
 import { fullDate } from "@/lib/today";
@@ -51,7 +52,7 @@ export default async function Editions() {
   return (
     <>
       <h1>Editions</h1>
-      {!canGenerate(reader.email) ? (
+      {!canGenerate(reader.email, await hasOwnKey(reader.id)) ? (
         <p className="muted">
           Generating editions is limited to invited readers for now. See <Link href="/">sample papers</Link>.
         </p>

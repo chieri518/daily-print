@@ -2,6 +2,7 @@
 // Called once a day by the scheduler (app/api/cron) and whenever a reader saves their settings.
 import { start } from "workflow/api";
 import { canGenerate } from "../allowed.ts";
+import { hasOwnKey } from "../keys.ts";
 import { log } from "../log.ts";
 import type { Settings } from "../settings.ts";
 import { admin } from "../supabase/admin.ts";
@@ -14,7 +15,7 @@ export async function scheduleNext(userId: string, settings: Settings) {
   const db = admin();
   const { data: user, error: userError } = await db.auth.admin.getUserById(userId);
   if (userError) throw userError; // otherwise the reader would look not allowed, and their papers would be cancelled
-  const allowed = canGenerate(user.user?.email); // only allowed readers get papers made for them
+  const allowed = canGenerate(user.user?.email, await hasOwnKey(userId)); // only allowed readers get papers made for them
   const printAt =
     settings.printTime && allowed ? nextPrintAt(settings.printTime, settings.timeZone).toISOString() : null;
 

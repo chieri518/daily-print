@@ -3,7 +3,7 @@ import pino from "pino";
 
 const onVercel = Boolean(process.env.VERCEL);
 const context = new AsyncLocalStorage<Record<string, unknown>>();
-const secrets = ["refresh_token", "access_token", "client_secret", "key", "authorization", "cookie", "token"];
+const secrets = ["refresh_token", "access_token", "client_secret", "key", "apiKey", "authorization", "cookie", "token"];
 
 // On Vercel the platform collects standard output (file descriptor 1);
 // elsewhere we write logs/daily-print.log. Both are synchronous so a crash
