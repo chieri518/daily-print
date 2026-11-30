@@ -236,8 +236,6 @@ function pictureRule(settings: Settings) {
 // What the reader asked for beyond the page plan, for both steps.
 function preferences(settings: Settings) {
   return [
-    settings.trustedSources.length && `Prefer these sources: ${settings.trustedSources.join(", ")}.`,
-    settings.blockedSources.length && `Never use these sources: ${settings.blockedSources.join(", ")}.`,
     settings.brief && `The reader's brief to the editor:\n${settings.brief}`,
   ]
     .filter(Boolean)

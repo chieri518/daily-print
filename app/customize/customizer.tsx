@@ -20,12 +20,6 @@ import {
 
 const TABS = ["Pages", "Paper & style", "Writing & sources"];
 
-const lines = (text: string) =>
-  text
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
-
 export function Customizer({
   initial,
   googleConnected,
@@ -38,12 +32,10 @@ export function Customizer({
   const router = useRouter();
   const [settings, setSettings] = useState(initial);
   const [pages, setPages] = useState(initial.pages);
-  const [trusted, setTrusted] = useState(initial.trustedSources.join("\n"));
-  const [blocked, setBlocked] = useState(initial.blockedSources.join("\n"));
   const [tab, setTab] = useState(TABS[0]);
 
   const set = (change: Partial<Settings>) => setSettings({ ...settings, ...change });
-  const json = JSON.stringify({ ...settings, pages, trustedSources: lines(trusted), blockedSources: lines(blocked) });
+  const json = JSON.stringify({ ...settings, pages });
   const [savedJson, setSavedJson] = useState(json); // what was last saved, to tell if there are unsaved changes
   const [savedOnce, setSavedOnce] = useState(false);
   const unsaved = json !== savedJson;
@@ -218,18 +210,6 @@ export function Customizer({
             maxLength={2000}
             placeholder="Anything the editor should know: what you care about, what to skip, how you like stories told."
           />
-        </label>
-        <label>
-          <span>
-            Sources to trust <span className="muted">(optional, one per line)</span>
-          </span>
-          <textarea value={trusted} onChange={(e) => setTrusted(e.target.value)} rows={3} />
-        </label>
-        <label>
-          <span>
-            Sources to never use <span className="muted">(optional, one per line)</span>
-          </span>
-          <textarea value={blocked} onChange={(e) => setBlocked(e.target.value)} rows={3} />
         </label>
       </div>
 
