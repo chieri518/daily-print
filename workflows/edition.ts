@@ -25,16 +25,17 @@ export async function makeEdition(id: string, userId: string, settings: Settings
   try {
     await next("Researching the news");
     const reader = await readerStep(id, userId);
-    const [forecast, notes] = await Promise.all([
+    // Yesterday's puzzles and the birthdays are quick, so they're loaded while research runs.
+    const [forecast, notes, yesterday, names] = await Promise.all([
       forecastStep(id, settings.location, settings.temperature),
       researchStep(id, settings, date, reader),
+      yesterdayStep(id, userId),
+      birthdaysStep(id, userId, day),
     ]);
     await next("Writing the stories");
     const { edition, usd } = await writeStep(id, settings, date, notes.notes, forecast, reader);
     await next("Drawing the pictures");
     const images = await picturesStep(id, settings, edition);
-    const yesterday = await yesterdayStep(id, userId);
-    const names = await birthdaysStep(id, userId, day);
     const parts = { edition, forecast, images, yesterday, names };
     await next("Fitting the stories and printing");
     const fitted = await fitStep(id, settings, date, parts, notes.notes);
