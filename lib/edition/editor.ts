@@ -304,12 +304,11 @@ ${preferences(settings)}`,
 // The notes for a section whose research failed. The editor only writes facts from the notes, so it says so instead.
 const SKIPPED = `No research today: the search for this section failed. Write one short piece labeled "From the editor", with no sources, saying this section has no news today.`;
 
-// Step 2: write the edition from the notes. The stories and the extras are written at the same time.
-export async function write(settings: Settings, date: string, notes: string, forecast: string, reader: Reader) {
+// Step 2: write the edition from the notes: the stories, and at the same time the extras (writeExtras).
+export async function writeStories(settings: Settings, date: string, notes: string, reader: Reader) {
   const { known, read } = reader;
-  const [stories, extras] = await Promise.all([
-    ask(
-      `You are the editor of "${settings.name}", a printed newspaper made for one reader in ${settings.location}.
+  const { text, usd } = await ask(
+    `You are the editor of "${settings.name}", a printed newspaper made for one reader in ${settings.location}.
 Today is ${date}. Write today's stories from the research notes below.
 
 The paper has ${settings.pages.length} pages. Each page is split into sections:
@@ -331,12 +330,18 @@ ${preferences(settings)}
 
 Research notes:
 ${notes}`,
-      { label: "Writing the stories", model: settings.model, schema: Stories },
-    ),
-    ask(
-      `You make the extras for "${settings.name}", a printed newspaper for one reader in ${
-        settings.location
-      }. Today is ${date}.
+    { label: "Writing the stories", model: settings.model, schema: Stories },
+  );
+  const written = Stories.parse(JSON.parse(text));
+  return { stories: { ...written, pages: withRoom(written.pages, settings) }, usd };
+}
+
+// The extras, from the same notes and the forecast.
+export async function writeExtras(settings: Settings, date: string, notes: string, forecast: string) {
+  const { text, usd } = await ask(
+    `You make the extras for "${settings.name}", a printed newspaper for one reader in ${
+      settings.location
+    }. Today is ${date}.
 From today's research notes below, write the weather tip, the puzzle words, the quiz, the word of the day, the comic and the fillers.
 
 Rules:
@@ -351,12 +356,9 @@ ${forecast || "Not available. Leave the weather tip empty."}
 
 Research notes:
 ${notes}`,
-      { label: "Writing the extras", model: "sonnet", schema: Extras },
-    ),
-  ]);
-  const written = Stories.parse(JSON.parse(stories.text));
-  const edition: Edition = { ...written, pages: withRoom(written.pages, settings), ...Extras.parse(JSON.parse(extras.text)) };
-  return { edition, usd: stories.usd + extras.usd };
+    { label: "Writing the extras", model: "sonnet", schema: Extras },
+  );
+  return { extras: Extras.parse(JSON.parse(text)), usd };
 }
 
 // The editor sometimes writes more stories than a section has room for, often an extra follow-up of an earlier story,

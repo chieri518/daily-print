@@ -2,7 +2,7 @@
 // Output goes to editions/YYYY-MM-DD.pdf (+ .json with the text, puzzles and cost).
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { useClaudeCode } from "../lib/edition/claude.ts";
-import { assemble, research, write } from "../lib/edition/editor.ts";
+import { assemble, research, writeExtras, writeStories } from "../lib/edition/editor.ts";
 import { fitStories } from "../lib/edition/revise.ts";
 import { drawPictures } from "../lib/extras/illustrate.ts";
 import { log, step } from "../lib/log.ts";
@@ -30,9 +30,12 @@ const [forecast, notes] = await Promise.all([
   step("Getting the forecast", () => getForecast(settings.location, settings.temperature)),
   step("Researching the news", () => research(settings, date, reader)),
 ]);
-const { edition, usd } = await step("Writing the edition", () =>
-  write(settings, date, notes.notes, forecast ? describeForecast(forecast) : "", reader),
-);
+const [stories, extras] = await Promise.all([
+  step("Writing the stories", () => writeStories(settings, date, notes.notes, reader)),
+  step("Writing the extras", () => writeExtras(settings, date, notes.notes, forecast ? describeForecast(forecast) : "")),
+]);
+const edition = { ...stories.stories, ...extras.extras };
+const usd = stories.usd + extras.usd;
 const images = await step("Drawing the pictures", () => drawPictures(settings, edition));
 mkdirSync("editions", { recursive: true });
 

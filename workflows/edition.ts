@@ -1,5 +1,5 @@
 import { FatalError, sleep } from "workflow";
-import { assemble, research, write, type Edition, type Paper, type Reader } from "../lib/edition/editor.ts";
+import { assemble, research, writeExtras, writeStories, type Edition, type Paper, type Reader } from "../lib/edition/editor.ts";
 import { recall, RECALL_DAYS, type Earlier } from "../lib/edition/recall.ts";
 import { fitStories } from "../lib/edition/revise.ts";
 import { birthdays } from "../lib/extras/google.ts";
@@ -33,13 +33,17 @@ export async function makeEdition(id: string, userId: string, settings: Settings
       birthdaysStep(id, userId, day),
     ]);
     await next("Writing the stories");
-    const { edition, usd } = await writeStep(id, settings, date, notes.notes, forecast, reader);
+    const [stories, extras] = await Promise.all([
+      storiesStep(id, settings, date, notes.notes, reader),
+      extrasStep(id, settings, date, notes.notes, forecast),
+    ]);
+    const edition: Edition = { ...stories.stories, ...extras.extras };
     await next("Drawing the pictures");
     const images = await picturesStep(id, settings, edition);
     const parts = { edition, forecast, images, yesterday, names };
     await next("Fitting the stories and printing");
     const fitted = await fitStep(id, settings, date, parts, notes.notes);
-    await layoutStep(id, userId, settings, date, fitted.paper, parts, notes.usd + usd + fitted.usd);
+    await layoutStep(id, userId, settings, date, fitted.paper, parts, notes.usd + stories.usd + extras.usd + fitted.usd);
   } catch (error) {
     // Errors from Supabase are plain objects, so String() alone would log "[object Object]".
     await failStep(id, stage, (error as { message?: string })?.message ?? String(error), (error as Error)?.stack);
@@ -148,9 +152,15 @@ async function researchStep(id: string, settings: Settings, date: string, reader
   return step("Research the news (Claude, one call per section)", () => research(settings, date, reader), { editionId: id });
 }
 
-async function writeStep(id: string, settings: Settings, date: string, notes: string, forecast: Forecast | null, reader: Reader) {
+async function storiesStep(id: string, settings: Settings, date: string, notes: string, reader: Reader) {
   "use step";
-  return step("Write the stories and extras (Claude)", () => write(settings, date, notes, forecast ? describeForecast(forecast) : "", reader), { editionId: id });
+  return step("Write the stories (Claude)", () => writeStories(settings, date, notes, reader), { editionId: id });
+}
+
+async function extrasStep(id: string, settings: Settings, date: string, notes: string, forecast: Forecast | null) {
+  "use step";
+  const described = forecast ? describeForecast(forecast) : "";
+  return step("Write the extras (Claude)", () => writeExtras(settings, date, notes, described), { editionId: id });
 }
 
 async function picturesStep(id: string, settings: Settings, edition: Edition) {
@@ -165,9 +175,10 @@ async function fitStep(id: string, settings: Settings, date: string, parts: Part
   return step("Fit the stories to the pages", () => fitStories(paper, layoutOf(settings, date, parts), notes), { editionId: id });
 }
 
-// Claude and image calls cost money, so retry them only once.
+// Claude and image calls cost money, so retry them only once. The stories and the extras retry on their own.
 researchStep.maxRetries = 1;
-writeStep.maxRetries = 1;
+storiesStep.maxRetries = 1;
+extrasStep.maxRetries = 1;
 picturesStep.maxRetries = 1;
 fitStep.maxRetries = 1;
 
