@@ -65,7 +65,7 @@ Pressing **Generate** adds a row to `editions` with status **writing**, starts t
 flowchart LR
   R["Reader<br/>followed stories · known words<br/>what they've read (recall)"] --> B & C
   A["Forecast<br/>Open-Meteo"] --> C
-  B["Research<br/>Claude Sonnet, one call per section, all at once<br/>Your Desk: the followed stories"] --> C["Write<br/>stories (the reader's model: Opus by default, or Sonnet or Haiku) + extras (Sonnet), at once"]
+  B["Research<br/>Claude Sonnet, one call per section, all at once<br/>Your Desk: the followed stories"] --> C["Write<br/>stories (the reader's model: Haiku by default, or Sonnet or Opus) + extras (Sonnet), at once"]
   C --> D["Pictures<br/>illustration + comic, at once"]
   D --> E["Yesterday's puzzles<br/>+ birthdays"]
   E --> G["Fit<br/>lay out, then rewrite the sections that don't fit<br/>(one call, only when needed)"]

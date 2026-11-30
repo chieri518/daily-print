@@ -139,9 +139,9 @@ export const TONES = {
 export const READING_LEVELS = { simple: "Simple", general: "General", expert: "Expert" };
 // The model that writes the stories (see lib/edition/claude.ts). Research and the extras always use Sonnet.
 export const WRITING_MODELS = {
+  haiku: "Haiku: the cheapest (default)",
+  sonnet: "Sonnet: costs more",
   opus: "Opus: the best writing",
-  sonnet: "Sonnet: costs less",
-  haiku: "Haiku: the cheapest, untested",
 };
 
 const choice = <T extends object>(options: T) => z.enum(Object.keys(options) as [keyof T & string]);
@@ -178,7 +178,7 @@ export const Settings = z.object({
   customSections: z.array(Section).max(30),
   tone: choice(TONES),
   readingLevel: choice(READING_LEVELS),
-  model: choice(WRITING_MODELS).default("opus"), // settings saved before this choice get Opus
+  model: choice(WRITING_MODELS).default("haiku"), // settings saved before this choice get Haiku
   trustedSources: z.array(text(100)).max(30),
   blockedSources: z.array(text(100)).max(30),
   brief: text(2000),

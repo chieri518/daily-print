@@ -91,6 +91,7 @@
   ],
   "tone": "straight",
   "readingLevel": "general",
+  "model": "haiku",
   "trustedSources": [],
   "blockedSources": [],
   "brief": ""
