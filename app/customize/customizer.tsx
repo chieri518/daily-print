@@ -17,6 +17,7 @@ import {
   WRITING_MODELS,
   type Settings,
 } from "@/lib/settings";
+import { browserTimeZone } from "@/lib/today";
 
 const TABS = ["Pages", "Paper & style", "Writing & sources"];
 
@@ -30,10 +31,14 @@ export function Customizer({
   initial,
   googleConnected,
   printer,
+  guest,
+  maxPages,
 }: {
   initial: Settings;
   googleConnected: boolean;
   printer: { lastSeenAt: string | null } | null;
+  guest: boolean; // a demo-day guest: no printer box or birthdays, and on to the Paper page once saved
+  maxPages: number;
 }) {
   const router = useRouter();
   const [settings, setSettings] = useState(initial);
@@ -69,11 +74,10 @@ export function Customizer({
 
   const save = async () => {
     // Save the browser's time zone too, so the print time means the reader's morning.
-    await saveSettings(
-      JSON.stringify({ ...JSON.parse(json), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
-    );
+    await saveSettings(JSON.stringify({ ...JSON.parse(json), timeZone: browserTimeZone() }));
     setSavedJson(json);
     setSavedOnce(true);
+    if (guest) router.push("/");
   };
 
   return (
@@ -92,7 +96,7 @@ export function Customizer({
       </div>
 
       <div hidden={tab !== "Pages"}>
-        <PageBuilder settings={settings} set={set} pages={pages} setPages={setPages} />
+        <PageBuilder settings={settings} set={set} pages={pages} setPages={setPages} maxPages={maxPages} />
       </div>
 
       <div className="fields" hidden={tab !== "Paper & style"}>
@@ -156,7 +160,7 @@ export function Customizer({
             maxLength={200}
           />
         </label>
-        <div className="wide">
+        <div className="wide" hidden={guest}>
           <b>Birthdays</b>
           <p className="muted">
             On days when someone in your Google Contacts has a birthday, the front page lists them: “Birthdays today:
@@ -182,7 +186,9 @@ export function Customizer({
             </a>
           )}
         </div>
-        <Printing printTime={settings.printTime} setPrintTime={(printTime) => set({ printTime })} printer={printer} />
+        {!guest && (
+          <Printing printTime={settings.printTime} setPrintTime={(printTime) => set({ printTime })} printer={printer} />
+        )}
       </div>
 
       <div className="fields" hidden={tab !== "Writing & sources"}>
@@ -233,13 +239,24 @@ export function Customizer({
         </label>
       </div>
 
-      <SaveBar problem={problem} unsaved={unsaved} savedOnce={savedOnce} />
+      <SaveBar problem={problem} unsaved={unsaved} savedOnce={savedOnce} guest={guest} />
     </form>
   );
 }
 
-// Stays at the bottom of the screen, so Save and whether it worked are always in view.
-function SaveBar({ problem, unsaved, savedOnce }: { problem: string | null; unsaved: boolean; savedOnce: boolean }) {
+// Stays at the bottom of the screen, so Save and whether it worked are always in view. A guest can save the paper as
+// it is, since saving takes them on to make it.
+function SaveBar({
+  problem,
+  unsaved,
+  savedOnce,
+  guest,
+}: {
+  problem: string | null;
+  unsaved: boolean;
+  savedOnce: boolean;
+  guest: boolean;
+}) {
   const { pending } = useFormStatus();
   const status = pending
     ? "Saving…"
@@ -247,8 +264,8 @@ function SaveBar({ problem, unsaved, savedOnce }: { problem: string | null; unsa
       (unsaved ? "You have unsaved changes." : savedOnce ? "Saved. Your next edition will use this paper." : "");
   return (
     <div className="save-bar">
-      <button className="button" disabled={pending || !!problem || !unsaved}>
-        Save
+      <button className="button" disabled={pending || !!problem || (!unsaved && !guest)}>
+        {guest ? "Save and continue" : "Save"}
       </button>
       <span className="muted" role="status">
         {status}

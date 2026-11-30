@@ -1,5 +1,6 @@
 // The five-day forecast, today's almanac (sun, moon) and air quality, from Open-Meteo (free, no key): https://open-meteo.com
 
+import { fetchJson } from "../fetch-json.ts";
 import { log } from "../log.ts";
 
 export type Forecast = {
@@ -21,7 +22,7 @@ async function geocode(location: string) {
     const url = `https://geocoding-api.open-meteo.com/v1/search?count=1&name=${encodeURIComponent(
       words.slice(0, n).join(" "),
     )}`;
-    const { results } = await (await fetch(url)).json();
+    const { results } = await fetchJson(url);
     if (results?.length) return results[0] as { name: string; latitude: number; longitude: number };
   }
   return null;
@@ -53,7 +54,7 @@ async function fetchForecast(location: string, temperature: "fahrenheit" | "cels
     timezone: "auto",
     forecast_days: "5",
   });
-  const { daily: d } = await (await fetch(`https://api.open-meteo.com/v1/forecast?${params}`)).json();
+  const { daily: d } = await fetchJson(`https://api.open-meteo.com/v1/forecast?${params}`);
   const minutes = Math.round(d.daylight_duration[0] / 60);
   return {
     place: place.name,
@@ -80,7 +81,7 @@ async function fetchForecast(location: string, temperature: "fahrenheit" | "cels
 async function airQuality(latitude: number, longitude: number) {
   try {
     const url = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${latitude}&longitude=${longitude}&current=us_aqi`;
-    return (await (await fetch(url)).json()).current.us_aqi as number;
+    return (await fetchJson(url)).current.us_aqi as number;
   } catch {
     return null;
   }

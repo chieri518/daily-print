@@ -8,6 +8,7 @@ import { log, step } from "../lib/log.ts";
 import type { Layout } from "../lib/paper/newspaper.tsx";
 import type { Puzzles } from "../lib/extras/puzzles.ts";
 import { renderPdf } from "../lib/paper/render.ts";
+import { printHere } from "../lib/printing/print-here.ts";
 import { knownWordsFor, settingsFor, type Settings } from "../lib/settings.ts";
 import { admin } from "../lib/supabase/admin.ts";
 import { today } from "../lib/today.ts";
@@ -16,8 +17,16 @@ import { describeForecast, getForecast, type Forecast } from "../lib/extras/weat
 // Writes one edition and saves its PDF. Each step is saved as it finishes, so a crash resumes where it stopped.
 // The edition's status in the database is the only control: before each costly stage the workflow checks that the
 // edition is still "writing", and quits if the reader pressed Stop.
-// `date` is printed on the masthead; `day` (YYYY-MM-DD) is the same date, for looking up birthdays.
-export async function makeEdition(id: string, userId: string, settings: Settings, date: string, day: string) {
+// `date` is printed on the masthead; `day` (YYYY-MM-DD) is the same date, for looking up birthdays. `print` sends the
+// finished paper to this computer's printer (demo day, see lib/demo.ts).
+export async function makeEdition(
+  id: string,
+  userId: string,
+  settings: Settings,
+  date: string,
+  day: string,
+  print = false,
+) {
   "use workflow";
   // A workflow body may only call steps: what it imports is bundled into a sandbox without Node, the logger included.
   let stage = "Getting started";
@@ -38,7 +47,7 @@ export async function makeEdition(id: string, userId: string, settings: Settings
     const parts = { edition, forecast, images, yesterday, names };
     await next("Fitting the stories and printing");
     const fitted = await fitStep(id, settings, date, parts, notes.notes);
-    await layoutStep(id, userId, settings, date, fitted.paper, parts, notes.usd + usd + fitted.usd);
+    await layoutStep(id, userId, settings, date, fitted.paper, parts, notes.usd + usd + fitted.usd, print);
   } catch (error) {
     // Errors from Supabase are plain objects, so String() alone would log "[object Object]".
     await failStep(id, stage, (error as { message?: string })?.message ?? String(error), (error as Error)?.stack);
@@ -164,8 +173,9 @@ async function fitStep(id: string, settings: Settings, date: string, parts: Part
   return step("Fit the stories to the pages", () => fitStories(paper, layoutOf(settings, date, parts), notes), { editionId: id });
 }
 
-// Claude and image calls cost money, so retry them only once.
-researchStep.maxRetries = 1;
+// Claude and image calls cost money, so each is tried at most twice. Research retries each section's call itself
+// (lib/edition/editor.ts), so its step isn't retried: that would only repeat every section when all have failed.
+researchStep.maxRetries = 0;
 writeStep.maxRetries = 1;
 picturesStep.maxRetries = 1;
 fitStep.maxRetries = 1;
@@ -216,6 +226,7 @@ async function layoutStep(
   paper: Paper,
   parts: Parts,
   costUsd: number,
+  print: boolean,
 ) {
   "use step";
   const logger = log.child({ editionId: id, userId });
@@ -230,6 +241,7 @@ async function layoutStep(
   };
   await save(id, { status: "ready", content: paper, layout: { ...layout, pictures, fit }, cost_usd: costUsd });
   logger.info({ costUsd, pages: overflowing }, "Edition ready");
+  if (print) await printHere(pdf, settings.name);
 }
 
 // The layout to measure and print, before its fit is measured.

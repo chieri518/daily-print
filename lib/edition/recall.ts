@@ -1,5 +1,5 @@
 import type { Layout } from "../paper/newspaper.tsx";
-import { isDesk } from "../settings.ts";
+import { filledSpots, isDesk } from "../settings.ts";
 import { withIds, type Paper } from "./editor.ts";
 
 // How far back the paper remembers what the reader has read.
@@ -22,8 +22,7 @@ export function recall(editions: Earlier[]): Thread[] {
   for (const e of [...editions].reverse()) {
     const read = editions.find((f) => f.day === e.day) === e;
     if (!e.layout) continue; // made before layouts were saved, so its sections are unknown
-    // The editor writes a section for each filled spot, in order.
-    const filled = e.layout.settings.pages.map((p) => p.slots.filter((s) => !!s));
+    const filled = e.layout.settings.pages.map((p) => filledSpots(p).map((f) => f.section));
     withIds(e.content.pages, e.id).forEach((page, i) =>
       page.sections.forEach(({ stories }, k) => {
         const section = filled[i]?.[k];

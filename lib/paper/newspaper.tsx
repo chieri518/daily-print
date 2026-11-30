@@ -5,6 +5,7 @@ import { CrosswordPuzzle, Jumble, Sudoku, Trivia, Weather, WordOfTheDay, WordSea
 import type { Puzzles } from "../extras/puzzles.ts";
 import {
   comicShape,
+  filledSpots,
   LAYOUTS,
   PAPER_SIZES,
   TYPEFACES,
@@ -207,11 +208,9 @@ function Spots(props: {
     wordOfTheDay: () => <WordOfTheDay word={paper.wordOfTheDay} />,
   };
 
-  let k = 0; // the editor writes stories for the filled spots, in order
-  const sections = page.slots.map((section, j) => {
-    if (!section) return null;
+  const sections = filledSpots(page).map(({ section, spot: j }, k) => {
     const size = space[j]!;
-    const [lead, ...others] = stories[k++]?.stories ?? [];
+    const [lead, ...others] = stories[k]?.stories ?? [];
     const spot = `${i}.${j}`;
     return (
       <div

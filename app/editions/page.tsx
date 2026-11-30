@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { GenerateButton, RefreshWhileWriting } from "../client";
 import { stopEdition } from "../actions";
-import { canGenerate } from "@/lib/allowed";
+import { mayGenerate } from "@/lib/demo";
 import { PRINT_WINDOW_MS } from "@/lib/printing/printer";
 import { getReader, loadSettings } from "@/lib/supabase/server";
 import { fullDate } from "@/lib/today";
@@ -30,6 +30,7 @@ export default async function Editions() {
     .order("created_at", { ascending: false });
   if (error) throw error;
   const writing = editions.some((e) => e.status === "writing");
+  const may = await mayGenerate(reader);
   const { timeZone } = await loadSettings(reader);
   const time = (at: string) => new Date(at).toLocaleTimeString("en-US", { timeZone, timeStyle: "short" });
   const stop = (id: string, label: string) => (
@@ -51,7 +52,9 @@ export default async function Editions() {
   return (
     <>
       <h1>Editions</h1>
-      {!canGenerate(reader.email) ? (
+      {!may && reader.guest ? (
+        <p className="muted">Each guest makes one paper. Thanks for trying Daily Print!</p>
+      ) : !may ? (
         <p className="muted">
           Generating editions is limited to invited readers for now. See <Link href="/">sample papers</Link>.
         </p>

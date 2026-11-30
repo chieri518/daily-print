@@ -3,12 +3,12 @@
 // call, and only once. Most days nothing needs it, and it costs nothing but a layout.
 import { z } from "zod";
 import { ask } from "./claude.ts";
-import { mapStories, type Paper } from "./editor.ts";
+import { mapStories, say, type Paper } from "./editor.ts";
 import { characters, charactersIn, illustratedSpot, measure, pictureCharacters } from "./space.ts";
 import { log } from "../log.ts";
 import { measureLayout } from "../paper/render.ts";
 import type { Fit, Layout } from "../paper/newspaper.tsx";
-import { isDesk, READING_LEVELS, TONES, type Settings } from "../settings.ts";
+import { filledSpots, isDesk, READING_LEVELS, TONES, type Settings } from "../settings.ts";
 
 const SMALLEST_SIZE = 9.5; // text shrunk below this, in points, is too long
 const LARGEST_GAP = 0.4; // inches of white space under a section's stories (about three lines)
@@ -40,8 +40,7 @@ function misfits(paper: Paper, settings: Settings, fit: Fit): Misfit[] {
   const illustrated = illustratedSpot(settings);
   return settings.pages.flatMap((page, i) => {
     const sizes = measure(page, i === 0, settings.paperSize);
-    const filled = page.slots.flatMap((section, j) => (section ? [{ section, j }] : []));
-    return filled.flatMap(({ section, j }, k) => {
+    return filledSpots(page).flatMap(({ section, spot: j }, k) => {
       const stories = paper.pages[i]?.sections[k]?.stories ?? [];
       if (section.kind || isDesk(section) || !stories.length) return [];
       const size = sizes[j]!;
@@ -67,7 +66,6 @@ function misfits(paper: Paper, settings: Settings, fit: Fit): Misfit[] {
 // paragraphs and pull quotes.
 async function revise(paper: Paper, settings: Settings, notes: string, off: Misfit[]) {
   const stories = new Map(paper.pages.flatMap((p) => p.sections.flatMap((s) => s.stories)).map((s) => [s.id, s]));
-  const say = (n: number) => n.toLocaleString("en-US");
   const sections = off.map(({ title, ids, now, target }) => {
     const told = ids.map((id) => {
       const { headline, paragraphs, pullQuote } = stories.get(id)!;

@@ -54,6 +54,10 @@ export type Layout = keyof typeof LAYOUTS;
 // The number of spots in a layout.
 export const spotCount = (layout: Layout) => new Set(LAYOUTS[layout].areas.join(" ").split(" ")).size;
 
+// A page's filled spots, in order, with their sections. The editor writes one section for each, so section k of a
+// written page is the one in the k-th filled spot.
+export const filledSpots = (page: Page) => page.slots.flatMap((section, spot) => (section ? [{ section, spot }] : []));
+
 // Spots wider than this (in inches) get the comic as a strip.
 export const STRIP_WIDTH = 4;
 

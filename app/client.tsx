@@ -5,13 +5,14 @@ import { createContext, useContext, useEffect, useOptimistic, useRef, useState, 
 import { useFormStatus } from "react-dom";
 import { follow, generate, knowWord } from "./actions";
 import { MAX_FOLLOWED } from "@/lib/settings";
+import { browserTimeZone } from "@/lib/today";
 
 // Sends the browser's time zone so "today" means the reader's today.
 export function GenerateButton() {
   return (
     <form
       action={(form) => {
-        form.set("timeZone", Intl.DateTimeFormat().resolvedOptions().timeZone);
+        form.set("timeZone", browserTimeZone());
         return generate(form);
       }}
     >

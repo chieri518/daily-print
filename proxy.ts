@@ -3,6 +3,11 @@ import { NextResponse, type NextRequest } from "next/server";
 
 // Refreshes the reader's Supabase session on every request, so sign-in doesn't expire mid-visit.
 export async function proxy(request: NextRequest) {
+  // Demo day: the poster's QR code points at the deployed app, so every visitor goes on to the demo running on the
+  // laptop (its tunnel's address, see lib/demo.ts). Temporary (307), so browsers don't remember it after the day.
+  const demoUrl = process.env.DEMO_URL;
+  if (demoUrl) return NextResponse.redirect(new URL(request.nextUrl.pathname + request.nextUrl.search, demoUrl), 307);
+
   let response = NextResponse.next({ request });
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,

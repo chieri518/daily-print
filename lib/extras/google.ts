@@ -2,6 +2,8 @@
 // Google's refresh token so each morning's edition can read the day's birthdays on its own.
 // Uses the same Google OAuth client as sign-in (GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET).
 
+import { fetchJson } from "../fetch-json.ts";
+
 const SCOPE = "https://www.googleapis.com/auth/calendar.events.readonly";
 
 // Where to send the reader to allow access. `state` is checked when Google sends them back.
@@ -19,8 +21,8 @@ export function connectUrl(redirectUri: string, state: string) {
 }
 
 // Calls Google's token endpoint, for a new connection or for a fresh access token.
-async function token(params: Record<string, string>) {
-  const response = await fetch("https://oauth2.googleapis.com/token", {
+function token(params: Record<string, string>) {
+  return fetchJson("https://oauth2.googleapis.com/token", {
     method: "POST",
     body: new URLSearchParams({
       client_id: process.env.GOOGLE_CLIENT_ID!,
@@ -28,9 +30,6 @@ async function token(params: Record<string, string>) {
       ...params,
     }),
   });
-  const json = await response.json();
-  if (!response.ok) throw new Error(json.error_description ?? json.error);
-  return json;
 }
 
 // Turns the code Google sends back into a refresh token.
@@ -56,11 +55,9 @@ export async function birthdays(refreshToken: string, day: string): Promise<stri
     timeMin: around(-1),
     timeMax: around(2),
   });
-  const response = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${params}`, {
+  const json = await fetchJson(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${params}`, {
     headers: { Authorization: `Bearer ${access_token}` },
   });
-  const json = await response.json();
-  if (!response.ok) throw new Error(json.error?.message ?? response.statusText);
   return (json.items as { summary: string; start: { date?: string }; birthdayProperties?: { type: string } }[])
     .filter((e) => e.start.date === day && e.birthdayProperties?.type === "birthday")
     .map((e) => e.summary.replace(/['’]s birthday$/i, ""));

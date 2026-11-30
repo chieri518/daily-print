@@ -8,7 +8,6 @@ import {
   fits,
   isDesk,
   LAYOUTS,
-  MAX_PAGES,
   PAPER_SIZES,
   PRESET_SECTIONS,
   Settings,
@@ -18,7 +17,7 @@ import {
   type Page,
   type Section,
 } from "@/lib/settings";
-import { filledAreas, gridAreas, measure, spotIndex, spotLetter, words } from "@/lib/edition/space";
+import { filledAreas, gridAreas, measure, spotIndex, spotLetter, spotSizes, words } from "@/lib/edition/space";
 
 // The pages every new reader starts with.
 const DEFAULT_PAGES = Settings.parse(defaults).pages;
@@ -35,18 +34,21 @@ type Selected =
 const same = (a?: Spot | null, b?: Spot | null) => !!a && !!b && a.page === b.page && a.slot === b.slot;
 const isPreset = (title: string) => PRESET_SECTIONS.some((p) => p.title === title);
 
-// The pages as small previews of their layouts. Sections are dragged from the list into spots (the spots where one
-// fits light up), and everything about the selected spot, section or page is set in the side panel.
+// The pages as small previews of their layouts. Sections are dragged from the list into spots, or tapped in the list and
+// then in a spot (phones can't drag); either way the spots where one fits light up. Everything about the selected spot,
+// section or page is set in the side panel.
 export function PageBuilder({
   settings,
   set,
   pages,
   setPages,
+  maxPages,
 }: {
   settings: Settings;
   set: (change: Partial<Settings>) => void;
   pages: Page[];
   setPages: (pages: Page[]) => void;
+  maxPages: number;
 }) {
   const [history, setHistory] = useState<Page[][]>([]);
   const [dragged, setDragged] = useState<{ section: Section; from?: Spot } | null>(null);
@@ -59,6 +61,8 @@ export function PageBuilder({
     ...settings.customSections.filter((c) => !isPreset(c.title)),
   ];
   const placed = new Set(pages.flatMap((p) => p.slots.map((s) => s?.title)));
+  // A section tapped in the list, to place by tapping a spot.
+  const picked = selected?.type === "listed" ? sections.find((s) => s.title === selected.title) : undefined;
   const available = sections.filter((s) => !placed.has(s.title));
   const groups = [
     { name: "News", sections: available.filter((s) => !s.kind && isPreset(s.title)) },
@@ -79,15 +83,14 @@ export function PageBuilder({
   // The default pages, with the reader's own version of each ready-made section.
   const resetPages = () => {
     const own = (s: Section | null) => s && (sections.find((c) => c.title === s.title) ?? s);
-    change(DEFAULT_PAGES.map((p) => ({ ...p, slots: p.slots.map(own) })));
+    change(DEFAULT_PAGES.slice(0, maxPages).map((p) => ({ ...p, slots: p.slots.map(own) })));
     setSelected(null);
   };
   const withSlot = (pages: Page[], { page, slot }: Spot, section: Section | null) =>
     pages.map((p, i) => (i === page ? { ...p, slots: p.slots.map((s, j) => (j === slot ? section : s)) } : p));
 
-  // A spot's own size, as if every spot were filled. Puzzles, the weather and the comic need room (see `fits`).
   const spotSize = ({ page, slot }: Spot, layout = pages[page].layout) =>
-    measure({ layout, slots: Array(spotCount(layout)).fill(true) }, page === 0, settings.paperSize)[slot]!;
+    spotSizes(layout, page === 0, settings.paperSize)[slot];
   const fitsAt = (section: Section | null, spot: Spot, layout?: Layout) =>
     !section || fits(section, spot.page, spotSize(spot, layout));
   // A section can go in a spot if it fits, and when swapping, if the section already there fits where it came from.
@@ -163,7 +166,7 @@ export function PageBuilder({
 
   // The side panel, for whatever is selected.
   const panel = () => {
-    if (!selected) return <p className="muted">Click a section or a page to see its settings here.</p>;
+    if (!selected) return <p className="muted">Select a section or a page to see its settings here.</p>;
 
     if (selected.type === "newPage" || selected.type === "page") {
       const page = selected.type === "page" ? selected.page : -1;
@@ -237,6 +240,7 @@ export function PageBuilder({
           {section.kind && ` · ${FEATURES[section.kind].about}`}
           {isDesk(section) && ` · ${section.about}: press + next to a story on the Paper page to follow it`}
         </span>
+        {!spot && <b>Now tap a spot that lights up on a page, or drag it there.</b>}
         {!section.kind && !isDesk(section) && (
           <SectionForm key={section.title} section={section} onSave={(s) => saveSection(section.title, s)} />
         )}
@@ -246,7 +250,6 @@ export function PageBuilder({
           </button>
         ) : (
           <>
-            <span className="muted">Drag it onto a page.</span>
             {!isPreset(section.title) && (
               <button
                 type="button"
@@ -279,7 +282,7 @@ export function PageBuilder({
         </button>
       </div>
       <p className="muted">
-        Drag sections onto the pages: the spots where one fits light up. Click anything to change it.
+        Tap a section, then a spot that lights up on a page (or drag it there). Tap anything on a page to change it.
       </p>
 
       <div className={`workspace${dragged ? " dragging" : ""}`}>
@@ -311,7 +314,12 @@ export function PageBuilder({
                     draggable
                     onDragStart={() => setDragged({ section: s })}
                     onDragEnd={endDrag}
-                    onClick={() => setSelected({ type: "listed", title: s.title })}
+                    onClick={() => {
+                      if (picked === s) return setSelected(null); // a second tap puts it down
+                      setSelected({ type: "listed", title: s.title });
+                      // On a phone the pages are below the list: bring them into view.
+                      document.querySelector(".sheets")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                    }}
                   >
                     <span className="handle" aria-hidden>
                       ⠿
@@ -356,9 +364,11 @@ export function PageBuilder({
                   >
                     {page.slots.map((section, j) => {
                       const spot = { page: i, slot: j };
-                      // While dragging, the spots where the section fits light up and the others dim.
-                      const fit =
-                        dragged && !same(dragged.from, spot) ? canDrop(spot, dragged.section, dragged.from) : null;
+                      // While dragging, or after tapping a section in the list, the spots where it fits light up and the
+                      // others dim.
+                      const fit = dragged
+                        ? same(dragged.from, spot) ? null : canDrop(spot, dragged.section, dragged.from)
+                        : picked ? fitsAt(picked, spot) : null;
                       const grower = !section && takenBy(page, j);
                       return (
                         <div
@@ -389,7 +399,9 @@ export function PageBuilder({
                           onDrop={() => drop(spot)}
                           onClick={(e) => {
                             e.stopPropagation(); // not the page
-                            setSelected(section ? { type: "spot", ...spot } : null);
+                            if (picked && !fit) return; // it doesn't fit here
+                            if (picked) place(spot, picked); // a section it replaces goes back to the list
+                            setSelected(section || picked ? { type: "spot", ...spot } : null);
                           }}
                           onKeyDown={(e) => {
                             if (section && (e.key === "Enter" || e.key === " ")) {
@@ -399,7 +411,7 @@ export function PageBuilder({
                           }}
                         >
                           {!section ? (
-                            <span>{grower ? `${grower} grows here` : "Drag a section here"}</span>
+                            <span>{grower ? `${grower} grows here` : "Empty spot"}</span>
                           ) : (
                             <>
                               <span className="sheet-section">{section.title}</span>
@@ -428,7 +440,7 @@ export function PageBuilder({
               </div>
             );
           })}
-          {pages.length < MAX_PAGES && (
+          {pages.length < maxPages && (
             <button type="button" className="add-page" onClick={() => setSelected({ type: "newPage" })}>
               + Add a page
             </button>
