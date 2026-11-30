@@ -22,8 +22,8 @@ Why a newspaper and not a news app:
 
 ## How it works
 
-1. **You design your paper** on the Customize page: its name, pages, sections, typeface, tone and the sources to trust or avoid.
-2. **An AI editor makes each edition.** Claude researches each section on the web, then writes the stories, the weather tip and the puzzles to fit the space on each page. Pictures (a front-page illustration and a comic strip) come from OpenAI or Google.
+1. **You design your paper** on the Customize page: its name, pages, sections, typeface, tone, and the news sites the editor may use (a list of established outlets to start with, which you can turn off, delete or add to).
+2. **An AI editor makes each edition.** Claude researches each section on your news sites only, then writes the stories, the weather tip and the puzzles to fit the space on each page. Every news story links to the articles it used. The front-page picture is a photo from one of its story's articles, credited to the outlet, and the comic strip is drawn by OpenAI or Google.
 3. **You read it** on the Paper page, page by page, or as a PDF. Follow a story with **+** and the next editions follow up on it.
 4. **Or it prints itself.** Set a print time, and a printer box (a Mac or Raspberry Pi by your printer) prints the paper every morning.
 
@@ -42,7 +42,7 @@ More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | [Anthropic](https://console.anthropic.com) API key | Researching and writing each edition, about **$1 each** | Yes |
 | [Supabase](https://supabase.com) project (free plan) | Sign-in, the database and the PDFs | For the web app |
 | [Google Cloud](https://console.cloud.google.com) OAuth client | Signing in with Google, and birthdays from Google Calendar | For the web app |
-| [OpenAI](https://platform.openai.com) or [Google AI](https://aistudio.google.com) API key | The illustration and the comic strip. Without one, the paper prints a placeholder and the comic in words | No |
+| [OpenAI](https://platform.openai.com) or [Google AI](https://aistudio.google.com) API key | The comic strip. Without one, the comic prints in words | No |
 | [Vercel](https://vercel.com) (free plan) | Making the paper every morning while your computer sleeps | No |
 | A printer | Printing at home: see [Printing](#print-it) | No |
 

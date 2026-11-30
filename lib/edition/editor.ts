@@ -2,6 +2,7 @@ import { z } from "zod";
 import { ask } from "./claude.ts";
 import { log } from "../log.ts";
 import type { Thread } from "./recall.ts";
+import { cleanSources, enabledDomains } from "../sources.ts";
 import { makePuzzles, type Puzzles } from "../extras/puzzles.ts";
 import {
   FEATURES,
@@ -52,14 +53,13 @@ const Story = z.object({
     .describe("The id of a story the reader already read that this one continues, exactly as listed. Empty otherwise"),
 });
 
-// What the editor writes: the stories, and the picture that goes with one of them.
+// What the editor writes: the stories, and which one gets the front page's photo (from its sources).
 const Stories = z.object({
   illustration: z
     .object({
       headline: z.string().describe("The headline of the story it goes with, exactly as you wrote it. Empty for none"),
-      scene: z.string().describe("What the black-and-white illustration shows. Empty for none"),
     })
-    .describe("A picture for one light or neutral story, or none; see the rules"),
+    .describe("A photo from the story's sources, for one light or neutral story, or none; see the rules"),
   pages: z
     .array(z.object({ sections: z.array(z.object({ stories: z.array(Story) })) }))
     .describe("Every page and section from the plan, in the same order"),
@@ -221,23 +221,21 @@ function pagePlan(settings: Settings) {
     .join("\n");
 }
 
-// Where the illustration may go, and what it may never show.
+// Where the photo may go, and what it may never go with.
 function pictureRule(settings: Settings) {
   const spot = illustratedSpot(settings);
-  if (spot < 0) return "- This paper has no illustration: leave it empty.";
+  if (spot < 0) return "- This paper has no photo: leave the illustration empty.";
   const size = measure(settings.pages[0], true, settings.paperSize)[spot]!;
-  return `- The illustration goes with one light or neutral story in the front page's ${
+  return `- The illustration is a photo from the story's sources. It goes with one light or neutral news story in the front page's ${
     settings.pages[0].slots[spot]!.title
   } section, never with violence, death, injury, war, disasters, crime or grief. It takes the place of about ${say(
     pictureCharacters(size.width),
-  )} characters: if you add it, write that section's main story that much shorter. If no story there suits, leave it empty.`;
+  )} characters: if you choose a story for it, write that section's main story that much shorter. If no story there suits, leave it empty.`;
 }
 
 // What the reader asked for beyond the page plan, for both steps.
 function preferences(settings: Settings) {
   return [
-    settings.trustedSources.length && `Prefer these sources: ${settings.trustedSources.join(", ")}.`,
-    settings.blockedSources.length && `Never use these sources: ${settings.blockedSources.join(", ")}.`,
     settings.brief && `The reader's brief to the editor:\n${settings.brief}`,
   ]
     .filter(Boolean)
@@ -266,6 +264,8 @@ ${listFollowed(followed)}`;
 // Each section's research is told only the stories the reader has read in that section.
 export async function research(settings: Settings, date: string, { followed, read }: Reader) {
   const sections = storySections(settings);
+  const domains = enabledDomains(settings.sources);
+  const names = settings.sources.filter((o) => o.on).map((o) => o.name).join(", ");
   const results = await Promise.allSettled(
     sections.map((s) => {
       if (isDesk(s) && !followed.length) return { text: "The reader follows no stories yet.", usd: 0 };
@@ -279,11 +279,12 @@ ${alreadyRead(read.filter((t) => t.section === s.title), "Find other news, unles
         ask(
           `Today is ${date}. You are researching one section of a personal newspaper for a reader in ${settings.location}.
 ${task}
+Search only these news sites: ${names}.
 ${s.sources?.length ? `Prefer these sources: ${s.sources.join(", ")}.` : ""}
 Cover the few most important stories in depth rather than many briefly. For every story, give enough for a full newspaper story: the key facts, the background, figures, who said what (with exact quotes) and what happens next, with the source names and URLs. Write notes, not articles. Use at most ${searches} searches.
 Include up to 3 dated milestones showing how each story developed, from earlier background to the latest news. Only include dates and events verified by the sources; do not invent history or future developments.
 ${preferences(settings)}`,
-          { label: `Research: ${s.title}`, model: "sonnet", searches },
+          { label: `Research: ${s.title}`, model: "sonnet", searches, domains },
         );
       return call().catch(call); // retried once, like every Claude call
     }),
@@ -317,7 +318,7 @@ ${pagePlan(settings)}
 
 Rules:
 - Write in English. Tone: ${TONES[settings.tone].guide}. Reading level: ${READING_LEVELS[settings.readingLevel]}.
-- News stories use only facts from the notes, and list their sources. Pieces you write yourself, such as editorials and analysis, say so in their label (e.g. "Editorial").
+- News stories use only facts from the notes, and list their sources. List only sources whose URLs appear in the notes. Pieces you write yourself, such as editorials and analysis, say so in their label (e.g. "Editorial").
 - Write each story to its length in the plan, give or take a tenth: that's its space on paper, in characters of its paragraphs, spaces included. If the notes don't have enough for it, write what there is: never pad.
 - Write like a good newspaper: the news first, then the background, figures, who said what and what happens next, in clear, short paragraphs.
 - Don't tell the same story in two sections.
@@ -355,12 +356,13 @@ ${notes}`,
     ),
   ]);
   const written = Stories.parse(JSON.parse(stories.text));
-  const edition: Edition = { ...written, pages: withRoom(written.pages, settings), ...Extras.parse(JSON.parse(extras.text)) };
+  const clean = mapStories(written.pages, (s) => ({ ...s, sources: cleanSources(s.sources, settings.sources) }));
+  const edition: Edition = { ...written, pages: withRoom(clean, settings), ...Extras.parse(JSON.parse(extras.text)) };
   return { edition, usd: stories.usd + extras.usd };
 }
 
 // The editor sometimes writes more stories than a section has room for, often an extra follow-up of an earlier story,
-// and the paper would cut them off. Keeps the most the section holds (without the illustration), in the editor's order.
+// and the paper would cut them off. Keeps the most the section holds (without the photo), in the editor's order.
 // Your Desk keeps all its updates.
 function withRoom(pages: Edition["pages"], settings: Settings) {
   return pages.slice(0, settings.pages.length).map((page, i) => {

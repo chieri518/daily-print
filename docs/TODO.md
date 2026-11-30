@@ -11,6 +11,8 @@
 3. [ ] **Point the printer box at Vercel:** in the deployed app, make a new printer key and run its command on the Pi
 4. [ ] Watch the first few mornings
    - [ ] Repeats: does a story from an earlier paper come back only with real news, shorter, with `continues` set? Is anything important missing?
+   - [ ] Sources: does every news story have a sources line, and do its links open the articles? How often is the front page left without a photo (the "No photo from" warnings in the log), and do the photos suit their stories?
+   - [ ] Photo step time: each failing source can take up to 10 seconds (page and image), tried in turn. The comic drawing usually hides it; check "Find the photo and draw the comic" in the log
 
 ## Quality
 
@@ -19,7 +21,7 @@
 - [ ] Compare the first editions with 9pt story text and in-depth research notes with the November 9 edition: are the stories long enough to read like a real newspaper, and is 9pt comfortable on paper?
 - [ ] After a week of editions: how often the fitting pass runs ("Rewriting to fit" in the log), whether its rewrites hit their lengths, how much space is still empty, and how often timelines and pull quotes fit
 - [ ] Measure an edition's real cost on the API (not `USE_CLAUDE_CODE`, whose cost is Claude Code's own estimate) with research on Sonnet, and with each writing model
-- [ ] Add the pictures' cost to each edition's cost
+- [ ] Add the comic's cost to each edition's cost
 - [ ] Compare editions at different costs ($0.10, $0.50, $1) to see how quality changes
 
 ## Later

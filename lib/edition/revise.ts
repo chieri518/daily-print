@@ -24,7 +24,7 @@ const Revised = z.object({
 // A failed rewrite prints the paper as written: the layout step still shrinks what's too long.
 export async function fitStories(paper: Paper, layout: Layout, notes: string) {
   const { fit } = await measureLayout(paper, layout);
-  const off = misfits(paper, layout.settings, fit);
+  const off = misfits(paper, layout, fit);
   if (!off.length) return { paper, usd: 0 };
   log.info({ sections: off }, `Rewriting to fit: ${off.map((m) => `${m.title} (${m.now} → ${m.target})`).join(", ")}`);
   return revise(paper, layout.settings, notes, off).catch((error) => {
@@ -36,7 +36,7 @@ export async function fitStories(paper: Paper, layout: Layout, notes: string) {
 // The sections of stories that don't fit. Your Desk is left as written: it has an update for each followed story.
 // Too long: as many characters as the spot holds (see space.ts), at most 90% of now. Too short: what's there, plus
 // most of what the white space would hold.
-function misfits(paper: Paper, settings: Settings, fit: Fit): Misfit[] {
+function misfits(paper: Paper, { settings, pictures }: Layout, fit: Fit): Misfit[] {
   const illustrated = illustratedSpot(settings);
   return settings.pages.flatMap((page, i) => {
     const sizes = measure(page, i === 0, settings.paperSize);
@@ -47,8 +47,9 @@ function misfits(paper: Paper, settings: Settings, fit: Fit): Misfit[] {
       const size = sizes[j]!;
       const spot = `${i}.${j}`;
       const now = stories.reduce((sum, s) => sum + s.paragraphs.join(" ").length, 0);
-      const { headline, scene } = paper.illustration;
-      const pictured = i === 0 && j === illustrated && scene && stories.some((s) => s.headline === headline);
+      const { headline } = paper.illustration;
+      const pictured =
+        pictures.illustration && headline && i === 0 && j === illustrated && stories.some((s) => s.headline === headline);
       const picture = pictured ? pictureCharacters(size.width) : 0;
       const gap = fit.space?.[spot] ?? 0;
       const fontSize = fit.fontSizes[spot] ?? 10;

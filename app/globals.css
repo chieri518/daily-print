@@ -193,3 +193,13 @@ form.inline { display: inline; }
 .printing .print-time input { width: 9rem; }
 .printing .link { justify-self: start; }
 .printer-key > code { display: block; padding: 0.6rem; overflow-wrap: anywhere; font-size: 0.8rem; background: color-mix(in srgb, var(--ink) 6%, transparent); }
+
+/* The sources list in Customize */
+.sources-list { display: grid; gap: 0.5rem; }
+.sources-list ul { display: grid; gap: 0.3rem; margin: 0; padding: 0; list-style: none; }
+.sources-list li { display: flex; justify-content: space-between; gap: 1rem; }
+.sources-list li label { display: flex; align-items: center; gap: 0.5rem; font-weight: normal; }
+.sources-list li input { width: auto; margin: 0; }
+.source-add { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.source-add input { flex: 1 1 10rem; }
+.source-add .button { padding: 0.4rem 1rem; }

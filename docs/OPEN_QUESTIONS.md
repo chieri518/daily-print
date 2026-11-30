@@ -5,7 +5,8 @@ Unknowns still to resolve. When one is answered, move the answer to [DECISIONS.m
 ## Product
 
 - **Duplicates:** what happens when a big story fits several of the reader's sections?
-- **Content safety:** are any topics excluded by default (for example graphic violence)? How should paywalled sources be handled?
+- **Content safety:** are any topics excluded by default (for example graphic violence)?
+- **Local outlets:** the sources catalog is national and international, so a Local News section finds little unless the reader adds a local paper. Should the catalog suggest local outlets from the reader's location?
 - **Yesterday's answers:** they come from the reader's most recent earlier edition, which may be several days old, or from earlier the same day. Is that OK?
 - **Paper use:** a 4-page edition uses 4 sheets (2 with `DOUBLE_SIDED`). Should papers fit on fewer pages?
 - **Followed stories:** they're kept until the reader stops following them. Should a story with no news for a week or two be dropped, or the reader asked? Is 5 the right limit?
@@ -23,13 +24,14 @@ Unknowns still to resolve. When one is answered, move the answer to [DECISIONS.m
 - **Your Desk's room:** in the default pages it holds about 450 characters as one story (500 on A4), and by the space model only two updates' headlines fit at all, so with 3 to 5 followed stories its text shrinks a lot. Should it get a bigger spot by default, or its updates a smaller headline?
 - **Character estimates:** measured in one typeface, with typical headlines (see DECISIONS). Other typefaces may fit more or less. The 9pt figure is the 10pt measurement scaled by the measured 1.22, not every layout redrawn at 9pt: in a test paper, stories written to 95% of the budget fit at full size, leaving 0.2 to 0.7 inches, about what 10pt left.
 - **Faster or cheaper:** research runs on Sonnet with 3 searches per section. Are its notes as good as Opus's? Is Haiku a good enough writer to offer readers (2026-11-29: it's offered, untested)? Compare editions side by side. Is the Opinion section's research worth its time, when its editorial is about other stories?
-- **Sources:** blocked sources are only an instruction to Claude. Web search can block domains for real, but readers type names ("The Daily Mail") rather than domains. Is the instruction enough?
+- **On This Day under the allowlist:** every section searches only the reader's sources, so On This Day draws on their archives (BBC, NYT, PBS) or comes out thin. Is that good enough, or should it get its own sites?
 
 ## Technical
 
 - **Vercel:** do the PDF (Chromium) and its fonts work there, and does each step finish within the time limit? Check on the first deployed edition.
 - **Log service:** which one keeps the logs from Vercel (for example Axiom, Better Stack or Datadog), and how long do they need to be kept?
 - **Google pictures:** supported but untested; the model name needs checking.
+- **Photo fetching and DNS:** the URL checks refuse IP addresses and `localhost` but don't resolve hostnames, so a public name that resolves (or rebinds) to a private address would get through. Fetching only over https with certificate checks limits this: the target must present a valid certificate for that name, so an internal host without a public certificate can't complete the connection. Resolve and check the address before fetching?
 
 ## Google
 
@@ -38,4 +40,5 @@ Unknowns still to resolve. When one is answered, move the answer to [DECISIONS.m
 ## Legal
 
 - Rules for quoting and summarizing news: how long a summary can be, how to attribute it, and whether to show links or QR codes in print.
-- Terms of use for AI-generated images used in a product.
+- Terms of use for AI-generated images used in a product (the comic).
+- Rights to reprint publishers' photos: the front-page photo comes from a cited article's `og:image`. It's a personal paper and every photo is credited, but a credit isn't a license.

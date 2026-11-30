@@ -19,8 +19,9 @@ const MODELS = {
 };
 const SEARCH_PRICE = 0.01;
 
-// `label` names the call in the log. `searches` is the most web searches it may make (none when left out).
-type Options = { label: string; model: keyof typeof MODELS; searches?: number; schema?: z.ZodType };
+// `label` names the call in the log. `searches` is the most web searches it may make (none when left out), and
+// `domains` the only sites they may use (any site when left out).
+type Options = { label: string; model: keyof typeof MODELS; searches?: number; domains?: string[]; schema?: z.ZodType };
 
 // Sends one prompt to Claude, with web search and/or a JSON output schema.
 // Returns the reply's text (JSON when a schema is given) and its cost in USD.
@@ -28,7 +29,7 @@ export function ask(prompt: string, options: Options) {
   return useClaudeCode ? askClaudeCode(prompt, options) : askApi(prompt, options);
 }
 
-async function askApi(prompt: string, { label, model: name, searches: maxSearches, schema }: Options) {
+async function askApi(prompt: string, { label, model: name, searches: maxSearches, domains, schema }: Options) {
   const model = MODELS[name];
   const client = new Anthropic();
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: prompt }];
@@ -41,7 +42,9 @@ async function askApi(prompt: string, { label, model: name, searches: maxSearche
         max_tokens: 32000,
         // If Claude declines by mistake, retry on another model. Haiku has no model to fall back to.
         ...(name !== "haiku" && { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" }),
-        tools: maxSearches ? [{ type: "web_search_20260209", name: "web_search", max_uses: maxSearches }] : undefined,
+        tools: maxSearches
+          ? [{ type: "web_search_20260209", name: "web_search", max_uses: maxSearches, allowed_domains: domains }]
+          : undefined,
         output_config: { effort: "medium", format: schema && betaZodOutputFormat(schema) },
         messages,
       })
@@ -79,7 +82,7 @@ async function askApi(prompt: string, { label, model: name, searches: maxSearche
   }
 }
 
-async function askClaudeCode(prompt: string, { label, model, searches: maxSearches, schema }: Options) {
+async function askClaudeCode(prompt: string, { label, model, searches: maxSearches, domains, schema }: Options) {
   const started = Date.now();
   const args = [
     "-p",
@@ -106,7 +109,8 @@ async function askClaudeCode(prompt: string, { label, model, searches: maxSearch
   // It runs in a temp folder so this repo's CLAUDE.md doesn't end up in the prompt.
   const { ANTHROPIC_API_KEY, ...env } = process.env;
   const run = promisify(execFile)("claude", args, { cwd: tmpdir(), env, maxBuffer: 50_000_000 });
-  run.child.stdin?.end(prompt); // through stdin: Windows cuts a command line off at 32,767 characters
+  // Through stdin: Windows cuts a command line off at 32,767 characters. Its WebSearch has no allowlist, so the prompt asks.
+  run.child.stdin?.end(domains ? `${prompt}\nOnly use these sites: ${domains.join(", ")}.` : prompt);
   // When Claude fails (e.g. a usage limit), Claude Code exits with an error but still prints the reason as JSON.
   const { stdout } = await run.catch((error) => (error.stdout?.startsWith("{") ? error : Promise.reject(error)));
 

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import defaults from "../paper.json" with { type: "json" };
+import { CATALOG, Source } from "./sources";
 
 // Choices readers make on the Customize page. Used by the page itself, the editor and the print layout.
 
@@ -179,18 +180,25 @@ export const Settings = z.object({
   tone: choice(TONES),
   readingLevel: choice(READING_LEVELS),
   model: choice(WRITING_MODELS).default("opus"), // settings saved before this choice get Opus
-  trustedSources: z.array(text(100)).max(30),
-  blockedSources: z.array(text(100)).max(30),
+  sources: z
+    .array(Source)
+    .min(1)
+    .max(64) // the web search tool's limit
+    .refine((list) => list.some((s) => s.on), "Keep at least one source on.")
+    .refine((list) => new Set(list.map((s) => s.domain)).size === list.length, "Each source needs its own domain.")
+    .default(CATALOG), // settings saved before this field get the catalog
   brief: text(2000),
 });
 
-// A reader's saved settings, or the defaults from paper.json if they have none. Pages saved in an older format are
-// replaced with the default pages, keeping the rest.
+// A reader's saved settings, or the defaults from paper.json if they have none. A bad sources list is replaced with the
+// catalog, and pages saved in an older format with the default pages, each on its own when it can be, keeping the rest.
 export function settingsOrDefaults(saved: unknown): Settings {
-  const parsed = Settings.safeParse(saved);
-  if (parsed.success) return parsed.data;
-  const withDefaultPages = Settings.safeParse({ ...(saved as object), pages: defaults.pages });
-  return withDefaultPages.success ? withDefaultPages.data : Settings.parse(defaults);
+  const fixes = [{}, { sources: CATALOG }, { pages: defaults.pages }, { sources: CATALOG, pages: defaults.pages }];
+  for (const fix of fixes) {
+    const parsed = Settings.safeParse({ ...(saved as object), ...fix });
+    if (parsed.success) return parsed.data;
+  }
+  return Settings.parse(defaults);
 }
 
 // A reader's saved settings, read with a Supabase client that's allowed to see them.
