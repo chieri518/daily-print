@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Landing } from "./landing";
 import { canGenerate } from "@/lib/allowed";
+import { hasOwnKey } from "@/lib/keys";
 import { followedId, mapStories, withIds, type Paper as Edition } from "@/lib/edition/editor";
 import { Newspaper, type Follow, type Layout } from "@/lib/paper/newspaper";
 import { css } from "@/lib/paper/css";
@@ -51,7 +52,7 @@ export default async function Paper({ searchParams }: { searchParams: Promise<{ 
       <>
         <h1>Your paper</h1>
         {writing || <p className="muted">No paper yet.</p>}
-        {!writing && (canGenerate(reader.email) ? <GenerateButton /> : <Samples />)}
+        {!writing && (canGenerate(reader.email, await hasOwnKey(reader.id)) ? <GenerateButton /> : <Samples />)}
       </>
     );
 
@@ -128,8 +129,9 @@ function Samples() {
   return (
     <>
       <p className="muted">
-        Making papers is limited to invited readers for now. Meanwhile, here are papers Daily Print made for five
-        sample readers:{" "}
+        Making papers is limited to invited readers, unless you add your own Anthropic API key in{" "}
+        <Link href="/customize">Customize</Link>: then papers are made, and charged, with your key. Meanwhile, here are
+        papers Daily Print made for five sample readers:{" "}
         {SAMPLES.map(([file, name], i) => (
           <span key={file}>
             {i > 0 && " · "}

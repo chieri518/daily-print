@@ -12,6 +12,7 @@ import { newPrinterKey } from "@/lib/printing/printer";
 import { scheduleNext, sweep } from "@/lib/printing/schedule";
 import { admin } from "@/lib/supabase/admin";
 import { canGenerate } from "@/lib/allowed";
+import { encryptKey, hasOwnKey, isProvider, keyProblem, normalizeKey, type Provider } from "@/lib/keys";
 import { createClient, getReader, loadSettings } from "@/lib/supabase/server";
 import { today } from "@/lib/today";
 import { makeEdition } from "@/workflows/edition";
@@ -53,7 +54,7 @@ export async function saveSettings(json: string) {
 // Starts today's edition in the reader's time zone. It is written in the background and appears in the archive when ready.
 export async function generate(form: FormData) {
   const reader = await requireReader();
-  if (!canGenerate(reader.email)) {
+  if (!canGenerate(reader.email, await hasOwnKey(reader.id))) {
     log.warn({ userId: reader.id }, "Generate refused: account not allowed");
     throw new Error("Your account isn't allowed to generate editions yet.");
   }
@@ -152,4 +153,65 @@ export async function createPrinterKey() {
   if (error) throw error;
   log.info({ userId: reader.id }, "Printer key made");
   return key;
+}
+
+// A reader's ability to make papers (and morning papers) depends on their Anthropic key, so schedule again.
+async function keysChanged(reader: Awaited<ReturnType<typeof requireReader>>) {
+  await scheduleNext(reader.id, await loadSettings(reader));
+  revalidatePath("/customize");
+}
+
+// Saves the reader's own API key once the provider accepts it. A reader has one image key: saving one replaces
+// the other.
+// Errors come back as values, because Next hides a thrown message in production. The key is never logged or returned.
+export async function saveApiKey(provider: Provider, raw: string): Promise<{ error?: string }> {
+  const reader = await requireReader();
+  const who = { userId: reader.id, provider };
+  let key: string;
+  try {
+    key = normalizeKey(provider, raw);
+  } catch (error) {
+    return { error: (error as Error).message };
+  }
+  let encrypted: string;
+  try {
+    encrypted = encryptKey(reader.id, provider, key);
+  } catch {
+    log.error(who, "API_KEY_SECRET is missing or malformed");
+    return { error: "Saving keys isn't set up on this server." };
+  }
+  const problem = await keyProblem(provider, key);
+  if (problem) {
+    log.warn(who, "API key not saved: the provider didn't take it");
+    return { error: problem };
+  }
+  const keys = admin().from("api_keys");
+  const saved = await keys.upsert({
+    user_id: reader.id,
+    provider,
+    encrypted_key: encrypted,
+    hint: key.slice(-4),
+    updated_at: new Date().toISOString(),
+  });
+  if (saved.error) {
+    log.error(who, "API key not saved: the database refused it"); // the error itself could quote the row
+    return { error: "Couldn't save the key. Please try again." };
+  }
+  const images = ["openai", "google"];
+  const stale =
+    provider !== "anthropic" &&
+    (await keys.delete().eq("user_id", reader.id).in("provider", images).neq("provider", provider)).error;
+  if (stale) log.error(who, "API key saved, but the reader's other image key wasn't removed");
+  else log.info(who, "API key saved");
+  await keysChanged(reader);
+  return stale ? { error: "Your key is saved, but your other image key wasn't removed. Please save it again." } : {};
+}
+
+export async function removeApiKey(provider: Provider) {
+  const reader = await requireReader();
+  if (!isProvider(provider)) return;
+  const { error } = await admin().from("api_keys").delete().eq("user_id", reader.id).eq("provider", provider);
+  if (error) throw error;
+  log.info({ userId: reader.id, provider }, "API key removed");
+  await keysChanged(reader);
 }

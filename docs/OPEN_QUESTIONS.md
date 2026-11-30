@@ -14,6 +14,14 @@ Unknowns still to resolve. When one is answered, move the answer to [DECISIONS.m
 - **Followed stories in the graph:** become threads the reader pinned? The likely time is when Your Desk starts closing loose ends, unless the followed stories migration isn't in production yet
 - **Your Desk without a spot:** a reader who follows stories but has no Your Desk on their pages gets no updates (the Paper page tells them to add it). Should following a story add Your Desk at the end of the paper instead?
 
+## Readers' own keys
+
+- **Refused keys:** a key the provider refuses isn't flagged or deleted. Its paper fails with "Anthropic refused your API key", and a morning paper fails the same way every day until the reader fixes or removes the key in Customize. Is that clear enough, or should Customize show it, or the key be dropped after a refusal? Revisit if readers find it confusing
+- **Other key problems:** a new key with no credit (a 400) or rate limits (429) leaves sections empty, or fails the paper if every section fails, with the usual "Something went wrong". We don't string-match error messages. Should the reader be told it's their balance?
+- **Reader keys under `USE_CLAUDE_CODE`:** they're ignored, so local testing runs on the owner's subscription whoever the reader is. Fine for testing; revisit if the flag is ever used with several readers
+- **Image keys:** the comic is the only thing drawn once the citations branch replaces the front-page illustration with a photo. Is "Image key" still worth a box then, and is one provider per reader enough?
+- **Key rotation:** changing `API_KEY_SECRET` makes every saved key fail (a key that won't decrypt fails the paper with the generic "Something went wrong while researching the news", while Customize still shows "Using your key …abcd", so the reader can't tell what to do until they save the key again). Is a version prefix needed before real use?
+
 ## Writing and layout
 
 - **Layouts:** do the puzzles read well in one of three columns? Are 8 layouts enough, and which do readers actually use?
@@ -22,7 +30,7 @@ Unknowns still to resolve. When one is answered, move the answer to [DECISIONS.m
 - **Web view in other browsers:** the fit is measured in Chromium. Firefox and Safari measure text slightly differently, so a line could wrap differently there and the end of a section be cut off. Is that rare enough, or should the Paper page check for it?
 - **Your Desk's room:** in the default pages it holds about 450 characters as one story (500 on A4), and by the space model only two updates' headlines fit at all, so with 3 to 5 followed stories its text shrinks a lot. Should it get a bigger spot by default, or its updates a smaller headline?
 - **Character estimates:** measured in one typeface, with typical headlines (see DECISIONS). Other typefaces may fit more or less. The 9pt figure is the 10pt measurement scaled by the measured 1.22, not every layout redrawn at 9pt: in a test paper, stories written to 95% of the budget fit at full size, leaving 0.2 to 0.7 inches, about what 10pt left.
-- **Faster or cheaper:** research runs on Sonnet with 3 searches per section. Are its notes as good as Opus's? Is Haiku a good enough writer to offer readers (2026-11-29: it's offered, untested)? Compare editions side by side. Is the Opinion section's research worth its time, when its editorial is about other stories?
+- **Faster or cheaper:** research runs on Sonnet with 3 searches per section. Are its notes as good as Opus's? Is Haiku a good enough writer to be the default (2026-11-30: it is now, untested)? Compare editions side by side. Is the Opinion section's research worth its time, when its editorial is about other stories?
 - **Sources:** blocked sources are only an instruction to Claude. Web search can block domains for real, but readers type names ("The Daily Mail") rather than domains. Is the instruction enough?
 
 ## Technical

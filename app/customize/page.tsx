@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { Customizer } from "./customizer";
+import { savedKeys } from "@/lib/keys";
 import { admin } from "@/lib/supabase/admin";
 import { getReader, loadSettings } from "@/lib/supabase/server";
 
@@ -18,6 +19,7 @@ export default async function CustomizePage({ searchParams }: { searchParams: Pr
         initial={await loadSettings(reader)}
         googleConnected={!!data}
         printer={printer && { lastSeenAt: printer.last_seen_at }}
+        keys={await savedKeys(reader.id)} // hints only: encrypted keys never leave the server
       />
     </>
   );

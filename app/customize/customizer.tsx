@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { useRouter } from "next/navigation";
 import { disconnectGoogle, saveSettings } from "../actions";
+import { ApiKeys, type SavedKey } from "./api-keys";
 import { PageBuilder } from "./page-builder";
 import { Printing } from "./printing";
 import {
@@ -30,10 +31,12 @@ export function Customizer({
   initial,
   googleConnected,
   printer,
+  keys,
 }: {
   initial: Settings;
   googleConnected: boolean;
   printer: { lastSeenAt: string | null } | null;
+  keys: SavedKey[];
 }) {
   const router = useRouter();
   const [settings, setSettings] = useState(initial);
@@ -207,6 +210,7 @@ export function Customizer({
             <Options options={WRITING_MODELS} />
           </select>
         </label>
+        <ApiKeys keys={keys} />
         <label className="wide">
           <span>
             Brief to the editor <span className="muted">(optional)</span>

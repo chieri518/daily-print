@@ -66,8 +66,8 @@ async function show(page: Page, paper: Paper, layout: Layout) {
 // where its section still fits:
 // 1. each story's timeline, lead stories first, since it helps the reader understand the story;
 // 2. a pull quote, at most one per section, since more looks like padding;
-// 3. the fillers (quote of the day, fun fact, on this day), each in the section of stories with the most room left,
-//    or else in a puzzle's or the weather's.
+// 3. the fillers (quote of the day, fun fact, on this day), each in a comic spot that wasn't drawn (data-empty), else in
+//    the section of stories with the most room left, or else in a puzzle's or the weather's.
 // Before the fillers, it notes the empty height under each section's stories. The comic shrinks to fit its spot, so
 // it's fixed at its size first: otherwise a filler would squeeze it instead of overflowing.
 // No named functions inside: `npm run paper` runs through tsx, which wraps them in a helper the browser doesn't have.
@@ -122,10 +122,14 @@ async function measureFit(): Promise<{ fit: Fit; overflowing: number[] }> {
     const roomiest = sections
       .map((section) => ({
         section,
+        empty: section.hasAttribute("data-empty") ? 1 : 0,
         stories: section.querySelector("article") ? 1 : 0,
-        room: section.getBoundingClientRect().bottom - section.lastElementChild!.getBoundingClientRect().bottom,
+        // An empty spot has no items yet: all of it is room.
+        room: section.lastElementChild
+          ? section.getBoundingClientRect().bottom - section.lastElementChild.getBoundingClientRect().bottom
+          : section.clientHeight,
       }))
-      .sort((a, b) => b.stories - a.stories || b.room - a.room);
+      .sort((a, b) => b.empty - a.empty || b.stories - a.stories || b.room - a.room);
     for (const { section } of roomiest) {
       section.append(filler);
       if (section.scrollHeight <= section.clientHeight) return void (fillers[k] = section.dataset.spot!);

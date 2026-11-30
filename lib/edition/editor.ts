@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ask } from "./claude.ts";
+import { isReason, type Payer } from "../keys.ts";
 import { log } from "../log.ts";
 import type { Thread } from "./recall.ts";
 import { makePuzzles, type Puzzles } from "../extras/puzzles.ts";
@@ -262,9 +263,10 @@ ${listFollowed(followed)}`;
 
 // Step 1: research today's news with web search: one Claude call per section, in parallel. Returns notes, not articles.
 // Your Desk researches the stories the reader follows, if any. A section whose research fails twice is skipped with a
-// note to the editor, rather than failing the whole paper; only when every section fails does the paper fail.
+// note to the editor, rather than failing the whole paper; only when every section fails does the paper fail. A key
+// that can't pay (see REASONS in lib/keys.ts) fails the paper at once: it would fail every section anyway.
 // Each section's research is told only the stories the reader has read in that section.
-export async function research(settings: Settings, date: string, { followed, read }: Reader) {
+export async function research(settings: Settings, date: string, { followed, read }: Reader, payer: Payer) {
   const sections = storySections(settings);
   const results = await Promise.allSettled(
     sections.map((s) => {
@@ -283,11 +285,14 @@ ${s.sources?.length ? `Prefer these sources: ${s.sources.join(", ")}.` : ""}
 Cover the few most important stories in depth rather than many briefly. For every story, give enough for a full newspaper story: the key facts, the background, figures, who said what (with exact quotes) and what happens next, with the source names and URLs. Write notes, not articles. Use at most ${searches} searches.
 Include up to 3 dated milestones showing how each story developed, from earlier background to the latest news. Only include dates and events verified by the sources; do not invent history or future developments.
 ${preferences(settings)}`,
-          { label: `Research: ${s.title}`, model: "sonnet", searches },
+          { label: `Research: ${s.title}`, model: "sonnet", searches, payer },
         );
-      return call().catch(call); // retried once, like every Claude call
+      // Retried once, like every Claude call, unless the key can't pay.
+      return call().catch((error) => (isReason(error?.message) ? Promise.reject(error) : call()));
     }),
   );
+  const unpaid = results.find((r): r is PromiseRejectedResult => r.status === "rejected" && isReason(r.reason?.message));
+  if (unpaid) throw unpaid.reason;
   const failed = results.flatMap((r, k) => {
     if (r.status === "fulfilled") return [];
     log.warn({ section: sections[k].title, err: r.reason }, `Research failed, section left empty: ${sections[k].title}`);
@@ -305,7 +310,14 @@ ${preferences(settings)}`,
 const SKIPPED = `No research today: the search for this section failed. Write one short piece labeled "From the editor", with no sources, saying this section has no news today.`;
 
 // Step 2: write the edition from the notes. The stories and the extras are written at the same time.
-export async function write(settings: Settings, date: string, notes: string, forecast: string, reader: Reader) {
+export async function write(
+  settings: Settings,
+  date: string,
+  notes: string,
+  forecast: string,
+  reader: Reader,
+  payer: Payer,
+) {
   const { known, read } = reader;
   const [stories, extras] = await Promise.all([
     ask(
@@ -331,7 +343,7 @@ ${preferences(settings)}
 
 Research notes:
 ${notes}`,
-      { label: "Writing the stories", model: settings.model, schema: Stories },
+      { label: "Writing the stories", model: settings.model, schema: Stories, payer },
     ),
     ask(
       `You make the extras for "${settings.name}", a printed newspaper for one reader in ${
@@ -351,7 +363,7 @@ ${forecast || "Not available. Leave the weather tip empty."}
 
 Research notes:
 ${notes}`,
-      { label: "Writing the extras", model: "sonnet", schema: Extras },
+      { label: "Writing the extras", model: "sonnet", schema: Extras, payer },
     ),
   ]);
   const written = Stories.parse(JSON.parse(stories.text));

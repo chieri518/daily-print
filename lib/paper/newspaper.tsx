@@ -4,7 +4,6 @@ import type { Paper, Story } from "../edition/editor.ts";
 import { CrosswordPuzzle, Jumble, Sudoku, Trivia, Weather, WordOfTheDay, WordSearch } from "./features.tsx";
 import type { Puzzles } from "../extras/puzzles.ts";
 import {
-  comicShape,
   LAYOUTS,
   PAPER_SIZES,
   TYPEFACES,
@@ -182,27 +181,12 @@ function Spots(props: {
     wordSearch: () => <WordSearch puzzle={paper.puzzles.wordSearch} />,
     trivia: () => <Trivia puzzle={paper.puzzles.trivia} yesterday={yesterday?.trivia} />,
     jumble: () => <Jumble puzzle={paper.puzzles.jumble!} yesterday={yesterday?.jumble} />,
-    // Without an image key, the comic prints as its four panels in words. Its measured height keeps a filler from
-    // squeezing it.
-    comic: (size) =>
-      pictures.comic ? (
+    // Its measured height keeps a filler from squeezing it. A comic that wasn't drawn leaves nothing here (see `empty`).
+    comic: () =>
+      pictures.comic && (
         <figure className="comic" style={fit?.comicHeight ? { flex: `0 0 ${fit.comicHeight}px` } : undefined}>
           <img src={pictures.comic} alt="" />
         </figure>
-      ) : (
-        <div className={`comic-text ${comicShape(size)}`}>
-          {paper.comic.panels.map((p, n) => (
-            <p key={n}>
-              {p.scene}
-              {p.dialogue && (
-                <>
-                  {" "}
-                  <b>“{p.dialogue}”</b>
-                </>
-              )}
-            </p>
-          ))}
-        </div>
       ),
     wordOfTheDay: () => <WordOfTheDay word={paper.wordOfTheDay} />,
   };
@@ -213,14 +197,16 @@ function Spots(props: {
     const size = space[j]!;
     const [lead, ...others] = stories[k++]?.stories ?? [];
     const spot = `${i}.${j}`;
+    const empty = section.kind === "comic" && !pictures.comic; // no heading, no words: a place for the fillers
     return (
       <div
         className="section"
         key={j}
         data-spot={spot}
+        data-empty={empty || undefined}
         style={{ gridArea: spotLetter(j), "--columns": textColumns(size.width), fontSize: fontSize(fit, spot) } as CSSProperties}
       >
-        <h3 className="section-title">{section.title}</h3>
+        {!empty && <h3 className="section-title">{section.title}</h3>}
         {section.kind ? (
           features[section.kind](size)
         ) : (

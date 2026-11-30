@@ -110,10 +110,6 @@ table { border-collapse: collapse; margin: 0 auto 0.6em; }
 /* The comic shrinks to fit its spot rather than being cut off */
 .comic { flex: 0 1 auto; min-height: 0; display: flex; }
 .comic img { width: 100%; max-height: 100%; object-fit: contain; object-position: top; filter: grayscale(1); }
-.comic-text { display: grid; gap: 0.5em; }
-.comic-text.strip { grid-template-columns: repeat(4, 1fr); }
-.comic-text.square { grid-template-columns: repeat(2, 1fr); }
-.comic-text p { border: 1px solid #000; padding: 0.4em; font-size: 0.85em; }
 
 /* In a wide spot, the crossword's clues use two columns */
 @container (min-width: 5in) {

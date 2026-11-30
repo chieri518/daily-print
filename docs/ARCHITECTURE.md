@@ -20,7 +20,7 @@ flowchart LR
 
   subgraph Supabase
     AUTH["Auth<br/>Google sign-in"]
-    DB[("Database<br/>papers · editions · printers · google_connections · followed_stories · known_words")]
+    DB[("Database<br/>papers · editions · printers · google_connections · followed_stories · known_words<br/>api_keys: readers' encrypted API keys, server only")]
     FILES[("Storage<br/>edition PDFs and pictures")]
   end
 
@@ -55,7 +55,7 @@ flowchart LR
 | **Printer box** | A Mac or Raspberry Pi (or other Linux computer) that checks every 2 minutes, prints the paper through CUPS with the owner's printer settings, and reports back | [public/printer/](../public/printer/), [PRINTER_SETUP.md](PRINTER_SETUP.md) |
 | **Edition pipeline** | The work itself, shared by the workflow and `npm run paper`: research, writing, pictures, puzzles, layout, PDF | [lib/](../lib/) |
 | **Logs** | What the app did and where it failed, as one line per event | [lib/log.ts](../lib/log.ts) |
-| **Supabase** | Who you are (Auth), your settings (`papers`), each edition and its status (`editions`), your printer box's key (`printers`), your Google connection (`google_connections`), the stories you follow (`followed_stories`), the hard terms you know (`known_words`) and the PDFs (Storage) | [supabase/migrations/](../supabase/migrations/) |
+| **Supabase** | Who you are (Auth), your settings (`papers`), each edition and its status (`editions`), your printer box's key (`printers`), your Google connection (`google_connections`), the stories you follow (`followed_stories`), the hard terms you know (`known_words`), your encrypted API keys (`api_keys`, readable only by the server) and the PDFs (Storage) | [supabase/migrations/](../supabase/migrations/) |
 
 ## Making an edition
 
@@ -65,7 +65,7 @@ Pressing **Generate** adds a row to `editions` with status **writing**, starts t
 flowchart LR
   R["Reader<br/>followed stories · known words<br/>what they've read (recall)"] --> B & C
   A["Forecast<br/>Open-Meteo"] --> C
-  B["Research<br/>Claude Sonnet, one call per section, all at once<br/>Your Desk: the followed stories"] --> C["Write<br/>stories (the reader's model: Opus by default, or Sonnet or Haiku) + extras (Sonnet), at once"]
+  B["Research<br/>Claude Sonnet, one call per section, all at once<br/>Your Desk: the followed stories"] --> C["Write<br/>stories (the reader's model: Haiku by default, or Sonnet or Opus) + extras (Sonnet), at once"]
   C --> D["Pictures<br/>illustration + comic, at once"]
   D --> E["Yesterday's puzzles<br/>+ birthdays"]
   E --> G["Fit<br/>lay out, then rewrite the sections that don't fit<br/>(one call, only when needed)"]
@@ -89,6 +89,16 @@ stateDiagram-v2
   scheduled --> stopped: Cancel
   writing --> stopped: Stop
 ```
+
+### Readers' own API keys
+
+A reader can save an Anthropic key (for the writing) and one OpenAI or Google key (for the pictures) in Customize. They are the only secrets a reader hands the app, so they are handled like secrets ([lib/keys.ts](../lib/keys.ts)):
+
+- **Saving** (`saveApiKey` in [app/actions.ts](../app/actions.ts)): checks who the reader is, trims the key and checks its shape, encrypts it with AES-256-GCM (before the provider is asked, so a server without `API_KEY_SECRET` fails without a provider call), asks the provider something that costs nothing (each provider lists its models; the key goes in a header, never a URL), and upserts it into `api_keys` for the signed-in reader's own id. The encryption key is `API_KEY_SECRET`, in the app's environment and not in Supabase; the reader's id and the provider are authenticated data, so a ciphertext copied to another row won't decrypt. Saving an image key deletes the reader's other image key. Then the reader's next morning paper is scheduled again, since an Anthropic key is what lets a reader outside `ALLOWED_EMAILS` get one.
+- **Storage:** `api_keys(user_id, provider, encrypted_key, hint, updated_at)`, with row-level security on and no policies, and no grants to `anon` or `authenticated`: only the server (the service role) can touch it. The browser gets only the provider and `hint` (the last 4 characters) of each key.
+- **Using it:** `payerFor(userId, "anthropic" | "image")` is the one place that decides who pays. The reader's own key if they saved one, else the owner's (`ANTHROPIC_API_KEY`, or the image key in the environment) only if the reader is in `ALLOWED_EMAILS`, else a paper fails with `not_allowed` (or, for pictures, none are drawn). Any lookup or decryption error fails the call, never falling back to the owner. Each workflow step that spends money calls `payerFor` itself, with just the reader's id, so a plaintext key is never a step's input or output (the workflow saves both). A key removed in the middle of an edition stops the later steps from using it.
+- **A refused key:** Anthropic answering 401 or 403 to a reader's key fails the paper with `key_refused`, which the Editions page words for the reader. The owner's key never stands in for it. Pictures with a refused image key are skipped, as with any picture failure.
+- **Logs:** a Claude call logs `payer: "reader" | "owner"`, never a key; `apiKey` is redacted as a safety net; and `next.config.ts` turns off Next's development log of server function arguments, which would print a pasted key.
 
 ### Why a background job
 
