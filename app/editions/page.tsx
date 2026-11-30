@@ -56,7 +56,8 @@ export default async function Editions() {
       <h1>Editions</h1>
       {!canGenerate(reader.email, await hasOwnKey(reader.id)) ? (
         <p className="muted">
-          Generating editions is limited to invited readers for now. See <Link href="/">sample papers</Link>.
+          Generating editions is limited to invited readers, unless you add your own Anthropic API key in{" "}
+          <Link href="/customize">Customize</Link>. See <Link href="/">sample papers</Link>.
         </p>
       ) : (
         !writing && <GenerateButton /> // one paper at a time

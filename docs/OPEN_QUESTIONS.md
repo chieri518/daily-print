@@ -14,6 +14,14 @@ Unknowns still to resolve. When one is answered, move the answer to [DECISIONS.m
 - **Followed stories in the graph:** become threads the reader pinned? The likely time is when Your Desk starts closing loose ends, unless the followed stories migration isn't in production yet
 - **Your Desk without a spot:** a reader who follows stories but has no Your Desk on their pages gets no updates (the Paper page tells them to add it). Should following a story add Your Desk at the end of the paper instead?
 
+## Readers' own keys
+
+- **Refused keys:** a key the provider refuses isn't flagged or deleted. Its paper fails with "Anthropic refused your API key", and a morning paper fails the same way every day until the reader fixes or removes the key in Customize. Is that clear enough, or should Customize show it, or the key be dropped after a refusal? Revisit if readers find it confusing
+- **Other key problems:** a new key with no credit (a 400) or rate limits (429) leaves sections empty, or fails the paper if every section fails, with the usual "Something went wrong". We don't string-match error messages. Should the reader be told it's their balance?
+- **Reader keys under `USE_CLAUDE_CODE`:** they're ignored, so local testing runs on the owner's subscription whoever the reader is. Fine for testing; revisit if the flag is ever used with several readers
+- **Image keys:** the comic is the only thing drawn once the citations branch replaces the front-page illustration with a photo. Is "Image key" still worth a box then, and is one provider per reader enough?
+- **Key rotation:** changing `API_KEY_SECRET` makes every saved key fail (a key that won't decrypt fails the paper with the generic "Something went wrong while researching the news", while Customize still shows "Using your key …abcd", so the reader can't tell what to do until they save the key again). Is a version prefix needed before real use?
+
 ## Writing and layout
 
 - **Layouts:** do the puzzles read well in one of three columns? Are 8 layouts enough, and which do readers actually use?

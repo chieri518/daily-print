@@ -16,6 +16,12 @@ mock.module("./edition/claude.ts", {
 const { research } = await import("./edition/editor.ts");
 const { settingsOrDefaults } = await import("./settings.ts");
 
+test("the writing model is Haiku unless the reader chose another", () => {
+  const { model: _chosen, ...legacy } = settingsOrDefaults({}); // settings saved before the model picker
+  assert.equal(settingsOrDefaults(legacy).model, "haiku");
+  assert.equal(settingsOrDefaults({ ...legacy, model: "opus" }).model, "opus");
+});
+
 test("research fails the paper when the reader's key is refused", async () => {
   const section = (title: string) => ({ title, about: `news about ${title}` });
   const settings: Settings = {

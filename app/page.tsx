@@ -129,8 +129,9 @@ function Samples() {
   return (
     <>
       <p className="muted">
-        Making papers is limited to invited readers for now. Meanwhile, here are papers Daily Print made for five
-        sample readers:{" "}
+        Making papers is limited to invited readers, unless you add your own Anthropic API key in{" "}
+        <Link href="/customize">Customize</Link>: then papers are made, and charged, with your key. Meanwhile, here are
+        papers Daily Print made for five sample readers:{" "}
         {SAMPLES.map(([file, name], i) => (
           <span key={file}>
             {i > 0 && " · "}

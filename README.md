@@ -23,7 +23,7 @@ Why a newspaper and not a news app:
 ## How it works
 
 1. **You design your paper** on the Customize page: its name, pages, sections, typeface, tone and the sources to trust or avoid.
-2. **An AI editor makes each edition.** Claude researches each section on the web, then writes the stories, the weather tip and the puzzles to fit the space on each page. Pictures (a front-page illustration and a comic strip) come from OpenAI or Google.
+2. **An AI editor makes each edition.** Claude researches each section on the web, then writes the stories, the weather tip and the puzzles to fit the space on each page. Pictures (a front-page illustration and a comic strip) come from OpenAI or Google. Without a picture key, the comic is left out.
 3. **You read it** on the Paper page, page by page, or as a PDF. Follow a story with **+** and the next editions follow up on it.
 4. **Or it prints itself.** Set a print time, and a printer box (a Mac or Raspberry Pi by your printer) prints the paper every morning.
 
@@ -39,10 +39,11 @@ More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 | Account | For | Required? |
 |---|---|---|
-| [Anthropic](https://console.anthropic.com) API key | Researching and writing each edition, about **$1 each** | Yes |
+| [Anthropic](https://console.anthropic.com) API key | Researching and writing each edition, about **$1 each**. Readers can bring their own key in Customize, so papers are charged to them | Yes |
 | [Supabase](https://supabase.com) project (free plan) | Sign-in, the database and the PDFs | For the web app |
 | [Google Cloud](https://console.cloud.google.com) OAuth client | Signing in with Google, and birthdays from Google Calendar | For the web app |
-| [OpenAI](https://platform.openai.com) or [Google AI](https://aistudio.google.com) API key | The illustration and the comic strip. Without one, the paper prints a placeholder and the comic in words | No |
+| [OpenAI](https://platform.openai.com) or [Google AI](https://aistudio.google.com) API key | The illustration and the comic strip. Without one, the paper prints a placeholder box and leaves out the comic. Readers can bring their own in Customize | No |
+| `API_KEY_SECRET` (a random value you make: `openssl rand -base64 32`) | Encrypting the API keys readers save in Customize. Don't change it once keys are saved, or they stop working | For the web app |
 | [Vercel](https://vercel.com) (free plan) | Making the paper every morning while your computer sleeps | No |
 | A printer | Printing at home: see [Printing](#print-it) | No |
 
@@ -66,7 +67,7 @@ Have a Claude subscription? `USE_CLAUDE_CODE=1 npm run paper` runs Claude throug
 1. **Supabase:** create a project. Under Project Settings → API Keys, copy the URL, the publishable key and a secret key into `.env`. Then create the tables and storage: `npx supabase login`, `npx supabase link`, `npx supabase db push`.
 2. **Google sign-in:** in Google Cloud, create an OAuth client of type "Web application" with the redirect URI shown on Supabase's Authentication → Providers → Google page. Paste its client ID and secret into that page and turn Google on. (The app's own copy, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env`, is only for Birthdays, step 5.)
 3. **Redirect URLs:** under Supabase's Authentication → URL Configuration, add `http://localhost:3000/auth/callback` (and later your Vercel address plus `/auth/callback`).
-4. **Who can make papers:** put your email in `ALLOWED_EMAILS`. Each paper costs money, so only these readers get them; anyone else can sign in and customize, and sees sample papers.
+4. **Who can make papers:** put your email in `ALLOWED_EMAILS`, and make `API_KEY_SECRET` with `openssl rand -base64 32`. Each paper costs money, so only these readers get them on your Anthropic key. Anyone else can sign in and customize, and sees sample papers, until they add their own Anthropic key in Customize: then papers are made, and charged, with their key.
 5. **Birthdays (optional):** in Google Cloud, turn on the **Google Calendar API**, add the `calendar.events.readonly` scope under Data Access, and add `http://localhost:3000/api/google/callback` (and your Vercel address plus `/api/google/callback`) to the OAuth client's redirect URIs. Set the app's publishing status to **In production**; in Testing, Google cancels the access every 7 days.
 6. **Run it:** `npm run dev`, then open http://localhost:3000.
 

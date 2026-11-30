@@ -1,11 +1,16 @@
 // Readers' API keys: encrypted here with AES-256-GCM before they reach the database, and the one place that decides
 // who pays for a call. Plaintext keys are never logged, returned to pages or passed between workflow steps.
+import Anthropic from "@anthropic-ai/sdk";
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { FatalError } from "workflow";
 import { canGenerate } from "./allowed.ts";
 import { admin } from "./supabase/admin.ts";
 
-export type Provider = "anthropic" | "openai" | "google";
+const PROVIDERS = { anthropic: "Anthropic", openai: "OpenAI", google: "Google" };
+export type Provider = keyof typeof PROVIDERS;
+// Server action arguments come from the browser and can be anything, so check before using one.
+export const isProvider = (provider: unknown): provider is Provider =>
+  typeof provider === "string" && Object.hasOwn(PROVIDERS, provider);
 // Who pays for Claude. A reader always comes with their key: the Anthropic SDK falls back to the owner's
 // ANTHROPIC_API_KEY when it's given none.
 export type Payer = { who: "reader"; apiKey: string } | { who: "owner" };
@@ -42,6 +47,45 @@ export function decryptKey(userId: string, provider: Provider, stored: string) {
   decipher.setAAD(aad(userId, provider));
   decipher.setAuthTag(tag);
   return Buffer.concat([decipher.update(data), decipher.final()]).toString("utf8");
+}
+
+// A pasted key, trimmed, if it could be one. Throws a sentence for the reader if not.
+export function normalizeKey(provider: Provider, raw: string) {
+  const key = String(raw).trim();
+  if (!isProvider(provider)) throw new Error("Unknown provider.");
+  if (!key) throw new Error("Paste your API key first.");
+  if (provider === "anthropic" && !key.startsWith("sk-ant-")) {
+    throw new Error("That doesn't look like an Anthropic key. It starts with sk-ant-.");
+  }
+  if (key.length > 200) throw new Error("That's too long to be an API key.");
+  if (/[^\x21-\x7e]/.test(key)) {
+    throw new Error("An API key has no spaces, line breaks or odd characters inside. Paste just the key.");
+  }
+  return key;
+}
+
+// Asks the provider a question that costs nothing, to see if it takes the key (the key goes in a header, never a URL).
+// Returns what to tell the reader if not, or null. Only a 401 or 403 means the key itself is wrong.
+export async function keyProblem(provider: Provider, key: string) {
+  const signal = AbortSignal.timeout(10_000);
+  let status = 0; // 0: no answer
+  try {
+    if (provider === "anthropic") {
+      await new Anthropic({ apiKey: key, maxRetries: 0 }).models.list({}, { signal });
+      status = 200;
+    } else {
+      const [url, headers] =
+        provider === "openai"
+          ? ["https://api.openai.com/v1/models", { Authorization: `Bearer ${key}` }]
+          : ["https://generativelanguage.googleapis.com/v1beta/models", { "x-goog-api-key": key }];
+      status = (await fetch(url, { headers, signal })).status;
+    }
+  } catch (error) {
+    if (error instanceof Anthropic.APIError) status = error.status ?? 0;
+  }
+  if (status >= 200 && status < 300) return null;
+  if (status === 401 || status === 403) return `${PROVIDERS[provider]} didn't accept this key.`;
+  return "Couldn't check the key just now. Please try again.";
 }
 
 // What Customize may show: which keys a reader has, and the last 4 characters of each. Never `encrypted_key`.

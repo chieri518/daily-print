@@ -192,4 +192,8 @@ form.inline { display: inline; }
 .printing { display: grid; gap: 0.5rem; }
 .printing .print-time input { width: 9rem; }
 .printing .link { justify-self: start; }
+.api-key { display: grid; gap: 0.4rem; align-content: start; }
+.api-key-entry { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.api-key-entry input { flex: 1 1 14rem; width: auto; }
+.api-key-entry select { width: auto; }
 .printer-key > code { display: block; padding: 0.6rem; overflow-wrap: anywhere; font-size: 0.8rem; background: color-mix(in srgb, var(--ink) 6%, transparent); }
