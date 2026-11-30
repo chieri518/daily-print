@@ -2,6 +2,7 @@ import { z } from "zod";
 import { ask } from "./claude.ts";
 import { log } from "../log.ts";
 import type { Thread } from "./recall.ts";
+import { cleanSources, enabledDomains } from "../sources.ts";
 import { makePuzzles, type Puzzles } from "../extras/puzzles.ts";
 import {
   FEATURES,
@@ -264,6 +265,8 @@ ${listFollowed(followed)}`;
 // Each section's research is told only the stories the reader has read in that section.
 export async function research(settings: Settings, date: string, { followed, read }: Reader) {
   const sections = storySections(settings);
+  const domains = enabledDomains(settings.sources);
+  const names = settings.sources.filter((o) => o.on).map((o) => o.name).join(", ");
   const results = await Promise.allSettled(
     sections.map((s) => {
       if (isDesk(s) && !followed.length) return { text: "The reader follows no stories yet.", usd: 0 };
@@ -277,11 +280,12 @@ ${alreadyRead(read.filter((t) => t.section === s.title), "Find other news, unles
         ask(
           `Today is ${date}. You are researching one section of a personal newspaper for a reader in ${settings.location}.
 ${task}
+Search only these news sites: ${names}.
 ${s.sources?.length ? `Prefer these sources: ${s.sources.join(", ")}.` : ""}
 Cover the few most important stories in depth rather than many briefly. For every story, give enough for a full newspaper story: the key facts, the background, figures, who said what (with exact quotes) and what happens next, with the source names and URLs. Write notes, not articles. Use at most ${searches} searches.
 Include up to 3 dated milestones showing how each story developed, from earlier background to the latest news. Only include dates and events verified by the sources; do not invent history or future developments.
 ${preferences(settings)}`,
-          { label: `Research: ${s.title}`, model: "sonnet", searches },
+          { label: `Research: ${s.title}`, model: "sonnet", searches, domains },
         );
       return call().catch(call); // retried once, like every Claude call
     }),
@@ -315,7 +319,7 @@ ${pagePlan(settings)}
 
 Rules:
 - Write in English. Tone: ${TONES[settings.tone].guide}. Reading level: ${READING_LEVELS[settings.readingLevel]}.
-- News stories use only facts from the notes, and list their sources. Pieces you write yourself, such as editorials and analysis, say so in their label (e.g. "Editorial").
+- News stories use only facts from the notes, and list their sources. List only sources whose URLs appear in the notes. Pieces you write yourself, such as editorials and analysis, say so in their label (e.g. "Editorial").
 - Write each story to its length in the plan, give or take a tenth: that's its space on paper, in characters of its paragraphs, spaces included. If the notes don't have enough for it, write what there is: never pad.
 - Write like a good newspaper: the news first, then the background, figures, who said what and what happens next, in clear, short paragraphs.
 - Don't tell the same story in two sections.
@@ -353,7 +357,8 @@ ${notes}`,
     ),
   ]);
   const written = Stories.parse(JSON.parse(stories.text));
-  const edition: Edition = { ...written, pages: withRoom(written.pages, settings), ...Extras.parse(JSON.parse(extras.text)) };
+  const clean = mapStories(written.pages, (s) => ({ ...s, sources: cleanSources(s.sources, settings.sources) }));
+  const edition: Edition = { ...written, pages: withRoom(clean, settings), ...Extras.parse(JSON.parse(extras.text)) };
   return { edition, usd: stories.usd + extras.usd };
 }
 
