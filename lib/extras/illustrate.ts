@@ -4,6 +4,7 @@
 // takes the shape that suits its spot: a 3:1 strip, four panels stacked 1:2, or 2 × 2 (see comicShape).
 // They return null without a key or if drawing fails, so the paper still prints.
 
+import { fetchJson } from "../fetch-json.ts";
 import { log } from "../log.ts";
 import type { Edition } from "../edition/editor.ts";
 import { comicShape, type Settings } from "../settings.ts";
@@ -83,7 +84,7 @@ const OPENAI_SIZES = { wide: "1536x512", tall: "768x1536", square: "1024x1024" }
 
 // Returns the image as a data URL, ready for an <img>.
 async function openai(prompt: string, shape: Shape) {
-  const response = await fetch("https://api.openai.com/v1/images/generations", {
+  const json = await fetchJson("https://api.openai.com/v1/images/generations", {
     method: "POST",
     headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -94,8 +95,6 @@ async function openai(prompt: string, shape: Shape) {
       output_format: "jpeg",
     }),
   });
-  const json = await response.json();
-  if (!response.ok) throw new Error(json.error?.message ?? response.statusText);
   return `data:image/jpeg;base64,${json.data[0].b64_json}`;
 }
 
@@ -104,7 +103,7 @@ const GOOGLE_RATIOS = { wide: "21:9", tall: "9:16", square: "1:1" };
 
 async function google(prompt: string, shape: Shape) {
   const model = process.env.IMAGE_MODEL || "gemini-3.1-flash-image";
-  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+  const json = await fetchJson(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: "POST",
     headers: { "x-goog-api-key": process.env.GEMINI_API_KEY!, "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -115,8 +114,6 @@ async function google(prompt: string, shape: Shape) {
       },
     }),
   });
-  const json = await response.json();
-  if (!response.ok) throw new Error(json.error?.message ?? response.statusText);
   const image = json.candidates[0].content.parts.find((p: { inlineData?: unknown }) => p.inlineData).inlineData;
   return `data:${image.mimeType};base64,${image.data}`;
 }

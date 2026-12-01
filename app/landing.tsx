@@ -1,6 +1,7 @@
-import { signIn } from "./actions";
+import { signIn, startGuest } from "./actions";
 import { CyclingName } from "./client";
 import { FeaturePreview } from "./customize/parts";
+import { demo } from "@/lib/demo";
 import { today } from "@/lib/today";
 
 // The page signed-out visitors see.
@@ -14,7 +15,7 @@ export function Landing() {
             Choose the topics, places and puzzles you care about. An editor writes and lays out a fresh paper for you
             each day, ready to read or print.
           </p>
-          <SignIn />
+          {demo ? <GuestForm /> : <SignIn />}
         </div>
         <MiniFrontPage />
       </section>
@@ -45,7 +46,7 @@ export function Landing() {
         </p>
       </section>
 
-      <SignIn />
+      {!demo && <SignIn />}
     </div>
   );
 }
@@ -55,6 +56,28 @@ function SignIn() {
     <form action={signIn}>
       <button className="button">Sign in with Google</button>
     </form>
+  );
+}
+
+// Demo day (see lib/demo.ts): the visitor's name and email, then their own paper, with no Google account.
+function GuestForm() {
+  return (
+    <div className="guest">
+      <form action={startGuest} className="guest-form">
+        <label>
+          Your name
+          <input name="name" required maxLength={100} autoComplete="name" />
+        </label>
+        <label>
+          Email <span className="muted">(we&apos;ll tell you when Daily Print opens)</span>
+          <input name="email" type="email" required maxLength={200} autoComplete="email" />
+        </label>
+        <button className="button">Make my paper</button>
+      </form>
+      <form action={signIn}>
+        <button className="link muted">or sign in with Google</button>
+      </form>
+    </div>
   );
 }
 

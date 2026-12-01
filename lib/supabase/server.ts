@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { mostPages } from "../demo.ts";
 import { settingsFor } from "../settings.ts";
 
 // A Supabase client that acts as the signed-in reader, so row-level security applies.
@@ -18,17 +19,19 @@ export async function createClient() {
   });
 }
 
-// The signed-in reader, or null.
+// The signed-in reader, or null. A guest (demo day, see lib/demo.ts) has no email.
 export async function getReader() {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   if (!data) return null;
-  return { supabase, id: data.claims.sub, email: data.claims.email ?? "" };
+  return { supabase, id: data.claims.sub, email: data.claims.email ?? "", guest: data.claims.is_anonymous === true };
 }
 
-type Reader = NonNullable<Awaited<ReturnType<typeof getReader>>>;
+export type Reader = NonNullable<Awaited<ReturnType<typeof getReader>>>;
 
 // The reader's saved settings, or the defaults from paper.json if they have none (or saved an older format).
-export function loadSettings(reader: Reader) {
-  return settingsFor(reader.supabase, reader.id);
+// Pages past the most the reader may have (a guest's) are left out.
+export async function loadSettings(reader: Reader) {
+  const settings = await settingsFor(reader.supabase, reader.id);
+  return { ...settings, pages: settings.pages.slice(0, mostPages(reader.guest)) };
 }

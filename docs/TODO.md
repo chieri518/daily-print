@@ -1,5 +1,16 @@
 # To-do
 
+## Demo day (2026-12-01)
+
+See the demo-day row in DECISIONS.
+
+- [ ] Turn on **Allow anonymous sign-ins** in Supabase (Authentication → Sign In / Providers), and off again after the demo
+- [ ] Rehearse one guest paper on the laptop: how long it takes, how much of the Claude limit it uses, that it prints by itself, and the 2-page layout with pictures
+- [ ] Try the whole flow on a phone through the tunnel (`cloudflared tunnel --url http://localhost:3000`)
+- [ ] On the morning: start the tunnel, set `DEMO_URL` on Vercel (Production) to its address and redeploy, so the poster's QR code (daily-print.vercel.app) leads to it. If the tunnel restarts, its address changes: do this again. After the demo, delete `DEMO_URL` and redeploy
+- [ ] On the day: `DEMO=1 npm run dev`, the laptop plugged in and kept awake, the printer on with paper. Between laptop visitors, press **Sign out**
+- [ ] After: the guests' names and emails, in Supabase's SQL editor: `select raw_user_meta_data->>'name' as name, raw_user_meta_data->>'email' as email, created_at from auth.users where is_anonymous order by created_at;`
+
 ## Now: the paper prints by itself every morning
 
 0. [ ] **Apply the database migration:** `npx supabase db push` (followed stories known by id). It drops follows saved by headline, so follow those stories again. Following fails until it's applied

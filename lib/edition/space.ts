@@ -2,7 +2,7 @@
 // Used by the editor (character ranges), the print layout and the Customize page (previews, and what fits where).
 // They're estimates: text that's too long shrinks to fit, and timelines, pull quotes and fillers go in what's left
 // (see render.ts).
-import { LAYOUTS, PAPER_SIZES, type Page, type Settings } from "../settings.ts";
+import { LAYOUTS, PAPER_SIZES, spotCount, type Layout, type Page, type Settings } from "../settings.ts";
 
 const MARGIN = 0.5; // around the page
 const FOOTER = 0.25;
@@ -58,6 +58,11 @@ export function filledAreas(page: Spots) {
   });
   return grid;
 }
+
+// Each spot's own size, as if every spot of the layout were filled: the room a section placed there can count on.
+// Puzzles, the weather and the comic need room (see `fits`).
+export const spotSizes = (layout: Layout, front: boolean, paperSize: Settings["paperSize"]) =>
+  measure({ layout, slots: Array(spotCount(layout)).fill(true) }, front, paperSize) as Size[];
 
 // The size of each spot on a page, by slot; null for a spot taken over by a neighbour.
 export function measure(page: Spots, front: boolean, paperSize: Settings["paperSize"]) {

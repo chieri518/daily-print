@@ -27,7 +27,7 @@ Why a newspaper and not a news app:
 3. **You read it** on the Paper page, page by page, or as a PDF. Follow a story with **+** and the next editions follow up on it.
 4. **Or it prints itself.** Set a print time, and a printer box (a Mac or Raspberry Pi by your printer) prints the paper every morning.
 
-| Pages: drag sections onto the pages | Paper & style: name, place, size, typeface |
+| Pages: drag or tap sections onto the pages | Paper & style: name, place, size, typeface |
 |---|---|
 | ![The Customize page's page builder](docs/images/customize.png) | ![The Customize page's Paper & style tab](docs/images/customize-style.png) |
 
@@ -102,7 +102,7 @@ To try the morning paper on your computer before deploying: set the print time a
 | [lib/paper/](lib/paper/) | Drawing the newspaper, the same on screen and in the PDF: the components ([newspaper.tsx](lib/paper/newspaper.tsx), [features.tsx](lib/paper/features.tsx)), the stylesheet ([css.ts](lib/paper/css.ts)) and printing the PDF ([render.ts](lib/paper/render.ts)) |
 | [lib/extras/](lib/extras/) | Everything besides the news: the forecast, puzzles, pictures and birthdays |
 | [lib/printing/](lib/printing/) | Scheduling the morning paper and the printer box's keys |
-| [lib/](lib/) | Shared by all: what a reader can choose ([settings.ts](lib/settings.ts)), who can make papers ([allowed.ts](lib/allowed.ts)), dates ([today.ts](lib/today.ts)) and the database clients ([supabase/](lib/supabase/)) |
+| [lib/](lib/) | Shared by all: what a reader can choose ([settings.ts](lib/settings.ts)), who can make papers ([allowed.ts](lib/allowed.ts)), dates ([today.ts](lib/today.ts)), calls to other services ([fetch-json.ts](lib/fetch-json.ts)), logs ([log.ts](lib/log.ts)), demo-day guests ([demo.ts](lib/demo.ts), [quick-pages.ts](lib/quick-pages.ts)) and the database clients ([supabase/](lib/supabase/)) |
 | [public/printer/](public/printer/) | The printer box's install and print scripts |
 | [public/samples/](public/samples/) | Sample papers, shown to readers who can't make papers yet |
 | [scripts/paper.ts](scripts/paper.ts) | `npm run paper`: one paper from paper.json, without the web app |

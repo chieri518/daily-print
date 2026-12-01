@@ -5,6 +5,7 @@ import type { Thread } from "./recall.ts";
 import { makePuzzles, type Puzzles } from "../extras/puzzles.ts";
 import {
   FEATURES,
+  filledSpots,
   hasDesk,
   isDesk,
   READING_LEVELS,
@@ -192,7 +193,8 @@ function mostStories(size: Size) {
   return fit(3) >= 4 * SHORT_STORY_CHARACTERS ? 3 : fit(2) >= 2 * SHORT_STORY_CHARACTERS ? 2 : 1;
 }
 
-const say = (n: number) => n.toLocaleString("en-US");
+// A number as written in a prompt: 1,600.
+export const say = (n: number) => n.toLocaleString("en-US");
 
 // What a section holds, for the page plan: its stories and the length of each. The main story gets what the shorter
 // ones leave.
@@ -209,11 +211,10 @@ function pagePlan(settings: Settings) {
   return settings.pages
     .map((page, i) => {
       const space = measure(page, i === 0, settings.paperSize);
-      const lines = page.slots.flatMap((s, j) => {
-        if (!s) return [];
-        if (s.kind) return [`${FEATURES[s.kind].title}. Made automatically: leave its stories empty.`];
-        const holds = isDesk(s) ? `about ${say(characters(space[j]!))} characters in all` : storyPlan(space[j]!);
-        return [`${s.title} (${s.about}): ${holds}.`];
+      const lines = filledSpots(page).map(({ section: s, spot }) => {
+        if (s.kind) return `${FEATURES[s.kind].title}. Made automatically: leave its stories empty.`;
+        const holds = isDesk(s) ? `about ${say(characters(space[spot]!))} characters in all` : storyPlan(space[spot]!);
+        return `${s.title} (${s.about}): ${holds}.`;
       });
       const list = lines.map((line, k) => `  - Section ${k + 1}: ${line}`).join("\n");
       return `Page ${i + 1}${i === 0 ? " (front page, below the masthead)" : ""}:\n${list}`;
@@ -285,7 +286,7 @@ Include up to 3 dated milestones showing how each story developed, from earlier 
 ${preferences(settings)}`,
           { label: `Research: ${s.title}`, model: "sonnet", searches },
         );
-      return call().catch(call); // retried once, like every Claude call
+      return call().catch(call); // retried once here; the research step itself isn't (workflows/edition.ts)
     }),
   );
   const failed = results.flatMap((r, k) => {
@@ -364,14 +365,14 @@ ${notes}`,
 // Your Desk keeps all its updates.
 function withRoom(pages: Edition["pages"], settings: Settings) {
   return pages.slice(0, settings.pages.length).map((page, i) => {
-    const slots = settings.pages[i].slots.flatMap((s, j) => (s ? [{ s, j }] : []));
+    const filled = filledSpots(settings.pages[i]);
     const space = measure(settings.pages[i], i === 0, settings.paperSize);
     return {
       sections: page.sections.map((section, k) => {
-        const slot = slots[k];
-        if (!slot || slot.s.kind || isDesk(slot.s)) return section;
-        const most = mostStories(space[slot.j]!);
-        if (section.stories.length > most) log.warn(`${slot.s.title}: kept ${most} of its ${section.stories.length} stories, the most it has room for.`);
+        const slot = filled[k];
+        if (!slot || slot.section.kind || isDesk(slot.section)) return section;
+        const most = mostStories(space[slot.spot]!);
+        if (section.stories.length > most) log.warn(`${slot.section.title}: kept ${most} of its ${section.stories.length} stories, the most it has room for.`);
         return { ...section, stories: section.stories.slice(0, most) };
       }),
     };
