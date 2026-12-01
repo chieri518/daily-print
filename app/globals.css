@@ -178,8 +178,8 @@ a.button { display: inline-block; text-decoration: none; }
 .choice:has(input:checked) { background: var(--ink); color: var(--paper); }
 .choice:has(input:disabled) { opacity: 0.35; cursor: default; }
 .choice:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
-.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1.5rem; padding: 0; list-style: none; counter-reset: step; }
-.steps li { counter-increment: step; border-top: 3px double var(--rule); padding-top: 0.75rem; }
+.steps, .points { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1.5rem; padding: 0; list-style: none; counter-reset: step; }
+.steps li, .points li { counter-increment: step; border-top: 3px double var(--rule); padding-top: 0.75rem; }
 .steps li::before { content: counter(step); display: block; font-family: var(--headline), serif; font-size: 2rem; line-height: 1; margin-bottom: 0.5rem; }
 
 /* The mini front page in the hero */

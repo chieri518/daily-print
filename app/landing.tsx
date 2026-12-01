@@ -12,8 +12,8 @@ export function Landing() {
         <div>
           <h1>Your own newspaper, every morning.</h1>
           <p>
-            Choose the topics, places and puzzles you care about. An editor writes and lays out a fresh paper for you
-            each day, ready to read or print.
+            Your AI agent reads the news and writes a paper that&apos;s yours alone: your topics, your city, your
+            puzzles. A few pages that end, so you know what matters today and can stop.
           </p>
           {demo ? <GuestForm /> : <SignIn />}
         </div>
@@ -24,26 +24,33 @@ export function Landing() {
         <h2>How it works</h2>
         <ol className="steps">
           <li>
-            <b>Build your paper.</b> Drag sections onto the pages: news topics, your city, weather, crossword, sudoku.
+            <b>Choose what you read.</b> Pick topics, your city and puzzles like the crossword and sudoku, and lay
+            them out on the pages.
           </li>
           <li>
-            <b>Sleep.</b> Early each morning, an AI editor reads the news and writes your edition, with sources for
-            every story.
+            <b>Your AI agent writes it.</b> It researches each section on the web and writes every story to fit its
+            space, with its sources.
           </li>
           <li>
-            <b>Read it on paper.</b> Open the PDF, or print it at home.
+            <b>Read it, and you&apos;re done.</b> Turn the pages on screen, or print the PDF and read it over
+            breakfast.
           </li>
         </ol>
       </section>
 
-      <section className="printer">
-        <h2>
-          The printer box
-        </h2>
-        <p>
-          A tiny Raspberry Pi or your Mac fetches the paper while you sleep, and prints it on your own printer.
-          It&apos;s waiting in the tray when you wake up. No screens before breakfast.
-        </p>
+      <section>
+        <h2>A paper, not a feed</h2>
+        <ul className="points">
+          <li>
+            <b>A newspaper unlike others.</b> It&apos;s written for one reader: you. Your AI agent learns what you
+            care about and what you already know, so it skips what you&apos;ve read, tells you what&apos;s new and
+            follows up on the stories you follow.
+          </li>
+          <li>
+            <b>Media unlike others.</b> Feeds compete for your attention and never end. This paper does: a few pages,
+            no streaks, no endless &ldquo;more&rdquo;. Finish it, and you&apos;re caught up.
+          </li>
+        </ul>
       </section>
 
       {!demo && <SignIn />}
